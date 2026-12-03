@@ -13,19 +13,16 @@ npm run dev
 
 Open the URL printed by Vite and choose **Try the demo**. The demo matches your profile against 18 fictional members using the same rules as the database. Write your own profile or use **Fill in an example**.
 
-Up to two members who want to learn something you know will already have asked to chat. Share your number with one of them and both numbers appear. Most other members share back a few seconds after you do, and a few never reply. Every phone number is fictional.
-
-Demo data stays in the browser tab. It survives a reload and clears when you exit the demo or close the tab. Once Supabase is connected, the sign-in screen still offers the demo.
-
-Signed-in members see their real matches first, then the same fictional members under **Example members**, so the page is never empty while the group is small. Introductions with example members stay in the member's browser and are never sent to Supabase.
+Demo profiles stay in the browser tab and clear when you exit the demo or close the tab. Signed-in members see real matches first, followed by clearly labeled example members.
 
 ## Connect Supabase
 
-1. Create a Supabase project. In its SQL Editor, run [the initial migration](supabase/migrations/20261203000000_coffee_chat.sql) once. If you already use a linked Supabase CLI project, you can apply the migration with `supabase db push`.
-2. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` using the project's Connect panel. Use the browser-safe publishable key.
-3. In Authentication, enable Phone and configure an SMS provider. [Supabase phone sign-in setup](https://supabase.com/docs/guides/auth/phone-login) covers providers, rate limits, and CAPTCHA. For development, configure two [test phone numbers and OTPs](https://supabase.com/docs/guides/auth/testing-auth-flows).
-4. Restart Vite. Sign in as the two test users in separate browser sessions, create profiles with overlapping topics, and refresh the matches. Share from one account, verify both numbers are still hidden, then share from the other and refresh. Withdrawing sharing hides both numbers on the next refresh.
+1. Create a Supabase project and apply both migrations in [supabase/migrations](supabase/migrations) in order. Use the dashboard SQL Editor, or run `supabase db push` from an already linked project.
+2. Copy `.env.example` to `.env.local` and set the project URL and browser-safe publishable key from Supabase. Restart Vite.
+3. In Authentication, enable Email and use the default email template with its confirmation link. Add the exact URL Vite prints to Authentication → URL Configuration → Redirect URLs. Add your deployed app URL when hosting it.
+4. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before opening signup to the public. The built-in sender only delivers to addresses on the Supabase project team.
+5. Test in two browser sessions with different email addresses. Open the links in the respective sessions, create profiles with overlapping topics, then refresh the matches.
 
-Profile text is visible to signed-in members who match. Use a first name or display name and keep contact details out of profile text. Each match has its own consent, and the database reveals verified numbers only while both people are sharing. Withdrawing sharing cannot recall a number someone already saw.
+Email addresses are used for authentication. Matching returns display names, technical interests, and experience. Use a first name or display name and keep contact details out of profile text.
 
 Run `npm run build` to produce a static build in `dist/`. Set the same public environment variables in your host's build settings. Share the hosted app with a group that already has technical interests in common so new members have someone to match with.

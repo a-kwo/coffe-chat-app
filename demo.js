@@ -27,7 +27,6 @@ function terms(body) {
 
 const both = (a, b) => a.filter(term => b.includes(term))
 
-// Phone numbers come from ranges reserved for fiction (555-01xx and 07700 900xxx).
 // replyAfter is how long a member takes to share back, in milliseconds. Members
 // without it never reply, which leaves the introduction waiting.
 const members = [
@@ -131,115 +130,40 @@ const example = {
 
 const hint = 'Name the tools you know and the ones you want to pick up, such as Postgres, Kubernetes, Rust, React, or PyTorch.'
 
-// `saved` is the state from an earlier createDemo in this tab, if any. `save`
-// receives the state after every change, and null when the demo ends.
 export function createDemo(saved, save) {
-  const state = { profile: null, sent: [], received: [], replies: {}, greeted: false, ...saved }
-  const listeners = new Set()
-  const timers = new Map()
-
-  function rank() {
-    const skills = terms(state.profile.experience)
-    const interests = terms(state.profile.learning)
-    return members.map(member => {
-      const teaches = both(interests, terms(member.experience))
-      const asks = both(skills, terms(member.learning))
-      const shared = both(interests, terms(member.learning))
-      return {
-        member,
-        asks: asks.length,
-        topics: [...teaches, ...asks, ...shared],
-        score: (teaches.length + asks.length) * 3 + shared.length,
-        outgoing: state.sent.includes(member.id),
-        incoming: state.received.includes(member.id),
-      }
-    }).filter(match => match.outgoing || match.incoming || match.topics.length)
-      .sort((a, b) =>
-        (b.incoming && !b.outgoing) - (a.incoming && !a.outgoing)
-        || (b.incoming && b.outgoing) - (a.incoming && a.outgoing)
-        || b.score - a.score
-        || (a.member.id < b.member.id ? -1 : 1))
-  }
-
-  // The first time the profile matches anyone, up to two members who want to
-  // learn something the visitor knows have already asked to chat.
-  function greet() {
-    const ranked = rank()
-    const curious = ranked.filter(match => match.asks)
-    const first = curious.length ? curious.slice(0, 2) : ranked.slice(0, 1)
-    if (!first.length) return
-    state.received.push(...first.map(match => match.member.id))
-    state.greeted = true
-    save(state)
-  }
-
-  function expectReply(id) {
-    timers.set(id, setTimeout(() => {
-      timers.delete(id)
-      delete state.replies[id]
-      state.received.push(id)
-      save(state)
-      const { name } = members.find(member => member.id === id)
-      for (const tell of listeners) tell(`${name} shared their number.`)
-    }, Math.max(0, state.replies[id] - Date.now())))
-  }
-
-  Object.keys(state.replies).forEach(expectReply)
-
+  let profile = saved?.profile ?? null
   return {
     demo: true,
     example,
     hint,
 
     async profile() {
-      return state.profile
+      return profile
     },
 
     async saveProfile(draft) {
-      state.profile = draft
-      save(state)
+      profile = draft
+      save({ profile })
     },
 
     async matches() {
-      if (!state.greeted) greet()
-      return rank().map(({ member, topics, outgoing, incoming }) => ({
-        id: member.id,
-        name: member.name,
-        experience: member.experience,
-        learning: member.learning,
-        topics: topics.slice(0, 8),
-        outgoing,
-        incoming,
-        phone: outgoing && incoming ? member.phone : null,
-      }))
-    },
-
-    async setIntro(id, share) {
-      if (share) {
-        const match = rank().find(match => match.member.id === id)
-        if (!match) throw new Error('This match is no longer available.')
-        if (!match.outgoing) state.sent.push(id)
-        if (!match.incoming && match.member.replyAfter && !(id in state.replies)) {
-          state.replies[id] = Date.now() + match.member.replyAfter
-          expectReply(id)
+      if (!profile) return []
+      const skills = terms(profile.experience)
+      const interests = terms(profile.learning)
+      return members.map(member => {
+        const teaches = both(interests, terms(member.experience))
+        const asks = both(skills, terms(member.learning))
+        const shared = both(interests, terms(member.learning))
+        return {
+          ...member,
+          topics: [...teaches, ...asks, ...shared].slice(0, 8),
+          score: (teaches.length + asks.length) * 3 + shared.length,
         }
-      } else {
-        state.sent = state.sent.filter(other => other !== id)
-        clearTimeout(timers.get(id))
-        timers.delete(id)
-        delete state.replies[id]
-      }
-      save(state)
-    },
-
-    // Calls `tell` with a short message whenever a member responds.
-    subscribe(tell) {
-      listeners.add(tell)
+      }).filter(match => match.topics.length)
+        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     },
 
     async signOut() {
-      for (const timer of timers.values()) clearTimeout(timer)
-      listeners.clear()
       save(null)
     },
   }

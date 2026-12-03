@@ -23,13 +23,9 @@ const live = {
     if (error) throw error
   },
   async matches() {
-    const { data, error } = await supabase.rpc('coffee_matches')
+    const { data, error } = await supabase.rpc('coffee_discover')
     if (error) throw error
     return data
-  },
-  async setIntro(id, share) {
-    const { error } = await supabase.rpc('set_coffee_intro', { person_id: id, share })
-    if (error) throw error
   },
   async signOut() {
     const { error } = await supabase.auth.signOut({ scope: 'local' })
@@ -87,50 +83,25 @@ function store(storage, key, state) {
 
 const saveDemo = state => store('sessionStorage', demoKey, state)
 
-async function fictionalMembers(saved, save) {
-  const { createDemo } = await import('./demo.js')
-  const members = createDemo(saved, save)
-  members.subscribe(message => {
-    const workspace = app.querySelector('.matches')?.closest('section')
-    if (workspace) loadMatches(workspace, message)
-  })
-  return members
-}
-
 async function startDemo(saved) {
-  backend = await fictionalMembers(saved, saveDemo)
+  const { createDemo } = await import('./demo.js')
+  backend = createDemo(saved, saveDemo)
 }
 
-// A signed-in member sees real matches first, then the fictional members as
-// labelled examples. Introductions with examples never leave this browser.
-async function useAccount() {
+function useAccount() {
   saveDemo(null)
-  backend = live
-  try {
-    const key = `${demoKey}:${session.user.id}`
-    const examples = await fictionalMembers(stored('localStorage', key), state => store('localStorage', key, state))
-    backend = {
-      async profile() {
-        const mine = await live.profile()
-        if (mine) await examples.saveProfile(mine)
-        return mine
-      },
-      async saveProfile(draft) {
-        await live.saveProfile(draft)
-        await examples.saveProfile(draft)
-      },
-      async matches() {
-        const real = await live.matches()
-        return [...real, ...(await examples.matches()).map(match => ({ ...match, example: true }))]
-      },
-      setIntro: (id, share, example) => (example ? examples : live).setIntro(id, share),
-      async signOut() {
-        await live.signOut()
-        await examples.signOut()
-      },
-    }
-  } catch {
-    // Real matches still work if the examples fail to load.
+  backend = {
+    ...live,
+    async matches() {
+      const real = await live.matches()
+      try {
+        const { createDemo } = await import('./demo.js')
+        const examples = await createDemo({ profile }, () => {}).matches()
+        return [...real, ...examples.map(match => ({ ...match, example: true }))]
+      } catch {
+        return real
+      }
+    },
   }
 }
 
@@ -155,93 +126,48 @@ function showLanding() {
   account.replaceChildren()
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
   if (supabase) {
-    showPhone()
+    showEmail()
     return
   }
 
   const signup = document.querySelector('#signup')
   signup.innerHTML = `
     <h2 id="signup-title">Try a coffee chat</h2>
-    <p>Write a profile, see who you match with among fictional members, and trade numbers.</p>
-    <p class="note">Connect Supabase to enable SMS signup and real matches.</p>
+    <p>Write a profile, see who you match with among fictional members,.</p>
+    <p class="note">Connect Supabase to enable email sign-in and real matches.</p>
     <p role="status"></p>`
   signup.querySelector('.note').before(demoButton())
 }
 
-function showPhone(phone = '') {
+function showEmail() {
   const signup = document.querySelector('#signup')
   signup.innerHTML = `
     <h2 id="signup-title">Make your profile</h2>
-    <p>Enter your mobile number to sign up or sign in. We’ll text you a code.</p>
+    <p>Enter your email to get a sign-in link.</p>
     <form>
-      <label for="phone">Mobile number</label>
-      <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 415 555 0123" required>
-      <p class="note">Include your country code. Your number stays private until you and a match both agree to share.</p>
-      <button type="submit">Text me a code</button>
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+      <p class="note">Your email stays private.</p>
+      <button type="submit">Email me a link</button>
       <p role="status"></p>
     </form>
     <div class="demo-offer">
-      <p class="note">Want a look first? The demo has fictional members and needs no phone number.</p>
+      <p class="note">Try matching with fictional members first.</p>
     </div>`
   signup.querySelector('.demo-offer').append(demoButton('quiet'))
   const form = signup.querySelector('form')
-  form.phone.value = phone
+  const submit = form.querySelector('button')
+  const email = form.elements.email
   form.onsubmit = event => {
     event.preventDefault()
-    run(form.querySelector('button'), form, async () => {
-      const entered = form.phone.value.replace(/[\s().-]/g, '')
-      if (!/^\+[1-9]\d{7,14}$/.test(entered)) throw new Error('Enter a mobile number with its country code, like +1.')
-      await sendCode(entered)
-      showCode(entered)
-    })
-  }
-}
-
-async function sendCode(phone) {
-  const { error } = await supabase.auth.signInWithOtp({ phone })
-  if (error) throw error
-}
-
-function showCode(phone) {
-  const signup = document.querySelector('#signup')
-  signup.innerHTML = `
-    <h2 id="signup-title">Check your texts</h2>
-    <p id="sent-to"></p>
-    <form>
-      <label for="token">Verification code</label>
-      <input id="token" name="token" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-      <div class="actions">
-        <button type="submit">Verify number</button>
-        <button type="button" class="quiet" id="resend">Resend code</button>
-        <button type="button" class="quiet" id="change-number">Change number</button>
-      </div>
-      <p role="status"></p>
-    </form>`
-  signup.querySelector('#sent-to').textContent = `Enter the six-digit code sent to ${phone}.`
-  const form = signup.querySelector('form')
-  form.token.focus()
-  const resend = form.querySelector('#resend')
-  resend.onclick = () => run(resend, form, async () => {
-    await sendCode(phone)
-    status(form, 'A new code is on its way.')
-    if (form.isConnected) form.token.focus()
-  })
-  form.querySelector('#change-number').onclick = () => {
-    showPhone(phone)
-    document.querySelector('#phone').focus()
-  }
-  form.onsubmit = event => {
-    event.preventDefault()
-    run(form.querySelector('[type=submit]'), form, async () => {
-      const { data, error } = await supabase.auth.verifyOtp({ phone, token: form.token.value, type: 'sms' })
+    run(submit, form, async () => {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.value.trim(),
+        options: { emailRedirectTo: new URL('./', location.href).href },
+      })
       if (error) throw error
-      session = data.session
-      await useAccount()
-      try {
-        await showDashboard()
-      } catch {
-        status(form, 'Your number is verified. Reload this page to finish loading your profile.')
-      }
+      status(form, 'Check your inbox for a sign-in link.')
+      submit.textContent = 'Send another link'
     })
   }
 }
@@ -263,7 +189,7 @@ function showProfile(editing = false) {
     <section class="workspace narrow">
       ${demoNote('Matches come from the tools and topics you mention.')}
       <h1>${editing ? 'Edit your profile' : 'Make your profile'}</h1>
-      <p>Give someone a specific topic they can ask you about.${backend.demo ? '' : ' Other signed-in members may see these answers in their matches.'}</p>
+      <p>Give someone a specific topic they can ask you about.${backend.demo ? '' : ' Other members may see these answers. Keep contact details out of your profile.'}</p>
       <form class="panel profile-form">
         <label for="name">First name or display name</label>
         <input name="name" id="name" maxlength="60" autocomplete="given-name" required>
@@ -306,15 +232,13 @@ function showProfile(editing = false) {
   focusHeading()
 }
 
-function matchCard(match, workspace) {
+function matchCard(match) {
   const card = document.createElement('article')
   card.className = 'panel match'
-  card.dataset.id = match.id
   card.innerHTML = `
-    <div class="match-heading"><h2></h2><p class="match-state"></p></div>
+    <div class="match-heading"><h2></h2></div>
     <ul class="topics" aria-label="Overlapping topics"></ul>
-    <dl><dt>Has worked on</dt><dd></dd><dt>Wants to learn</dt><dd></dd></dl>
-    <div class="actions"></div>`
+    <dl><dt>Has worked on</dt><dd></dd><dt>Wants to learn</dt><dd></dd></dl>`
   card.querySelector('h2').textContent = match.name
   if (match.example) {
     const tag = document.createElement('p')
@@ -332,28 +256,6 @@ function matchCard(match, workspace) {
   }
   card.querySelector('ul').hidden = !match.topics.length
 
-  const state = card.querySelector('.match-state')
-  const actions = card.querySelector('.actions')
-  if (match.phone) {
-    state.textContent = 'Numbers shared'
-    const link = document.createElement('a')
-    link.href = `sms:${match.phone}`
-    link.textContent = `Text ${match.phone}`
-    actions.append(link)
-  } else if (match.outgoing) {
-    state.textContent = 'Waiting for them to share'
-  } else if (match.incoming) {
-    state.textContent = 'They’d like to chat'
-  }
-  const share = button(
-    match.outgoing ? 'Withdraw sharing' : 'Share my number',
-    match.outgoing ? 'quiet' : '',
-  )
-  share.onclick = () => run(share, workspace, async () => {
-    await backend.setIntro(match.id, !match.outgoing, match.example)
-    await loadMatches(workspace, '', match.id)
-  })
-  actions.append(share)
   return card
 }
 
@@ -374,31 +276,25 @@ function emptyCard(workspace) {
   return card
 }
 
-// Redraws the list in place. Focus stays on the card the person was using,
-// which is `focusId` after sharing or withdrawing, even when the card moves.
-async function loadMatches(workspace, message = '', focusId) {
+async function loadMatches(workspace) {
   const load = ++loads
   const list = workspace.querySelector('.matches')
   try {
     const matches = await backend.matches()
     if (load !== loads || !workspace.isConnected) return
-    focusId ??= document.activeElement?.closest('.match')?.dataset.id
-    status(workspace, message)
+    status(workspace, '')
     const real = matches.filter(match => !match.example)
     const examples = matches.filter(match => match.example)
-    const cards = real.length ? real.map(match => matchCard(match, workspace)) : [emptyCard(workspace)]
+    const cards = real.length ? real.map(match => matchCard(match)) : [emptyCard(workspace)]
     if (examples.length) {
       const head = document.createElement('div')
       head.className = 'examples-head'
       head.innerHTML = `
         <h2>Example members</h2>
-        <p>These people are fictional. They show how matching and sharing numbers work while the group is small. Nothing you do with them is sent to anyone.</p>`
-      cards.push(head, ...examples.map(match => matchCard(match, workspace)))
+        <p>These people are fictional. They give you examples of the profiles you might match with.</p>`
+      cards.push(head, ...examples.map(match => matchCard(match)))
     }
     list.replaceChildren(...cards)
-    if (focusId) {
-      [...list.children].find(card => card.dataset.id === focusId)?.querySelector('button').focus()
-    }
   } catch (error) {
     if (load === loads && workspace.isConnected) status(workspace, error.message)
   }
@@ -408,9 +304,9 @@ async function showMatches() {
   showAccount()
   app.innerHTML = `
     <section class="workspace">
-      ${demoNote('Share your number with a match to see how introductions work.')}
+      ${demoNote('Matches come from the tools and topics you mention.')}
       <div class="workspace-head">
-        <div><h1>Your matches</h1><p>Both people must choose to share before either number appears.</p></div>
+        <div><h1>Your matches</h1><p>Find people who want to learn about the tools you know, or have experience with topics you’re curious about.</p></div>
         <div class="actions">
           <button type="button" id="edit" class="quiet">Edit profile</button>
           <button type="button" id="refresh" class="quiet">Refresh</button>
@@ -446,7 +342,7 @@ async function start() {
     }
     const demo = !session && stored('sessionStorage', demoKey)
     if (session) {
-      await useAccount()
+      useAccount()
     } else if (demo?.profile) {
       await startDemo(demo)
     }
