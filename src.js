@@ -10,6 +10,8 @@ let session
 let profile
 let backend
 let loads = 0
+let lastMatchRequest = 0
+const refreshAfter = 60_000
 
 const live = {
   async profile() {
@@ -23,7 +25,7 @@ const live = {
     if (error) throw error
   },
   async matches() {
-    const { data, error } = await supabase.rpc('coffee_discover')
+    const { data, error } = await supabase.rpc('coffee_ranked_matches')
     if (error) throw error
     return data
   },
@@ -237,7 +239,7 @@ function matchCard(match) {
   card.className = 'panel match'
   card.innerHTML = `
     <div class="match-heading"><h2></h2></div>
-    <ul class="topics" aria-label="Overlapping topics"></ul>
+    <dl class="match-reasons" aria-label="Why you matched"></dl>
     <dl><dt>Has worked on</dt><dd></dd><dt>Wants to learn</dt><dd></dd></dl>`
   card.querySelector('h2').textContent = match.name
   if (match.example) {
@@ -246,16 +248,22 @@ function matchCard(match) {
     tag.textContent = 'Example member'
     card.querySelector('.match-heading').after(tag)
   }
-  const [experience, learning] = card.querySelectorAll('dd')
+  const [experience, learning] = card.querySelectorAll('dl:last-child dd')
   experience.textContent = match.experience
   learning.textContent = match.learning
-  for (const topic of new Set(match.topics)) {
-    const li = document.createElement('li')
-    li.textContent = topic
-    card.querySelector('ul').append(li)
+  const reasons = card.querySelector('.match-reasons')
+  for (const [label, topics] of [
+    ['Learn from them', match.learn_from_them],
+    ['They want to learn', match.learn_from_you],
+    ['Both curious about', match.shared_interests],
+  ]) {
+    if (!topics.length) continue
+    const title = document.createElement('dt')
+    const value = document.createElement('dd')
+    title.textContent = label
+    value.textContent = topics.join(', ')
+    reasons.append(title, value)
   }
-  card.querySelector('ul').hidden = !match.topics.length
-
   return card
 }
 
@@ -277,6 +285,7 @@ function emptyCard(workspace) {
 }
 
 async function loadMatches(workspace) {
+  lastMatchRequest = Date.now()
   const load = ++loads
   const list = workspace.querySelector('.matches')
   try {
@@ -306,10 +315,10 @@ async function showMatches() {
     <section class="workspace">
       ${demoNote('Matches come from the tools and topics you mention.')}
       <div class="workspace-head">
-        <div><h1>Your matches</h1><p>Find people who want to learn about the tools you know, or have experience with topics you’re curious about.</p></div>
+        <div><h1>Your matches</h1><p>People you can learn from and people who want to learn what you know.</p></div>
         <div class="actions">
           <button type="button" id="edit" class="quiet">Edit profile</button>
-          <button type="button" id="refresh" class="quiet">Refresh</button>
+          ${backend.demo ? '' : '<button type="button" id="refresh" class="quiet">Refresh matches</button>'}
         </div>
       </div>
       <p role="status"></p>
@@ -318,7 +327,7 @@ async function showMatches() {
   const workspace = app.querySelector('section')
   workspace.querySelector('#edit').onclick = () => showProfile(true)
   const refresh = workspace.querySelector('#refresh')
-  refresh.onclick = () => run(refresh, workspace, async () => {
+  if (refresh) refresh.onclick = () => run(refresh, workspace, async () => {
     status(workspace, 'Finding matches…')
     await loadMatches(workspace)
   })
@@ -356,4 +365,14 @@ async function start() {
   }
 }
 
+function refreshOnReturn() {
+  if (document.visibilityState !== 'visible' || Date.now() - lastMatchRequest < refreshAfter) return
+  const workspace = document.querySelector('#refresh')?.closest('section')
+  if (workspace && !workspace.querySelector('.matches').contains(document.activeElement)) {
+    void loadMatches(workspace)
+  }
+}
+
+window.addEventListener('focus', refreshOnReturn)
+document.addEventListener('visibilitychange', refreshOnReturn)
 start()

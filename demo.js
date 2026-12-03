@@ -1,5 +1,5 @@
 // A stand-in for the Supabase backend, populated with fictional members.
-// terms() and rank() follow coffee_private.terms and public.coffee_matches in
+// terms() and rank() follow coffee_private.terms and public.coffee_ranked_matches in
 // supabase/migrations, so the demo ranks people the way the database does.
 
 // The stop words Postgres drops for the 'english' text search configuration.
@@ -156,11 +156,14 @@ export function createDemo(saved, save) {
         const shared = both(interests, terms(member.learning))
         return {
           ...member,
-          topics: [...teaches, ...asks, ...shared].slice(0, 8),
-          score: (teaches.length + asks.length) * 3 + shared.length,
+          learn_from_them: teaches.slice(0, 4),
+          learn_from_you: asks.slice(0, 4),
+          shared_interests: shared.slice(0, 4),
+          reciprocal: Number(Boolean(teaches.length && asks.length)),
+          score: 4 * (Math.min(teaches.length, 3) + Math.min(asks.length, 3)) + Math.min(shared.length, 3),
         }
-      }).filter(match => match.topics.length)
-        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+      }).filter(match => match.score > 0)
+        .sort((a, b) => b.reciprocal - a.reciprocal || b.score - a.score || a.id.localeCompare(b.id))
     },
 
     async signOut() {

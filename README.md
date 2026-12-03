@@ -1,6 +1,6 @@
 # Coffee Chat
 
-Find someone to talk shop with. Members describe what they’ve worked on and what they want to learn. Coffee Chat ranks matches by shared technical terms, giving more weight to topics one person can teach the other.
+Find someone to talk shop with. Members describe what they’ve worked on and what they want to learn. Coffee Chat ranks reciprocal matches first, then people who can teach in one direction, with shared curiosity as a smaller signal. Matches update when you save your profile or return to the matches tab and the last refresh was at least a minute ago. You can also refresh on demand.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ Demo profiles stay in the browser tab and clear when you exit the demo or close 
 
 ## Connect Supabase
 
-1. Create a Supabase project and apply both migrations in [supabase/migrations](supabase/migrations) in order. Use the dashboard SQL Editor, or run `supabase db push` from an already linked project.
+1. Create a Supabase project and apply the migrations in [supabase/migrations](supabase/migrations) in order. Use the dashboard SQL Editor, or run `supabase db push` from an already linked project.
 2. Copy `.env.example` to `.env.local` and set the project URL and browser-safe publishable key from Supabase. Restart Vite.
 3. In Authentication, enable Email and use the default email template with its confirmation link. Add the exact URL Vite prints to Authentication → URL Configuration → Redirect URLs. Add your deployed app URL when hosting it.
 4. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before opening signup to the public. The built-in sender only delivers to addresses on the Supabase project team.
