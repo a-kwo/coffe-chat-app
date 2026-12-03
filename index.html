@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Find someone to talk shop with. Share what you’ve worked on and what you want to learn, then find a match for a coffee chat.">
+  <meta name="theme-color" content="#f7f7f0">
+  <title>Coffee Chat</title>
+  <link rel="icon" href="/cup.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="site-head">
+    <a class="brand" href="./"><img src="/cup.svg" alt="" width="28" height="28">Coffee Chat</a>
+    <div id="account"></div>
+  </header>
+  <main id="app" aria-busy="true"></main>
+  <template id="signed-out">
+    <div class="landing">
+      <section class="intro">
+        <h1>Find someone to<br class="desktop-break"> talk shop with.</h1>
+        <p>Share what you’ve built and what you want to learn. Find someone with a topic worth getting coffee over.</p>
+        <aside class="example">
+          <h2>A conversation you could have</h2>
+          <p><strong>You</strong> have tuned Postgres queries and want to learn how eBPF tracing works.</p>
+          <p><strong>Your match</strong> uses eBPF to debug production services and wants to get better at Postgres.</p>
+        </aside>
+      </section>
+      <section id="signup" class="panel" aria-labelledby="signup-title"></section>
+    </div>
+  </template>
+  <script type="module" src="/src.js"></script>
+</body>
+</html>
