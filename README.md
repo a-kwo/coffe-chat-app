@@ -26,3 +26,9 @@ Demo profiles stay in the browser tab and clear when you exit the demo or close 
 Email addresses are used for authentication. Matching returns display names, technical interests, and experience. Use a first name or display name and keep contact details out of profile text.
 
 Run `npm run build` to produce a static build in `dist/`. Set the same public environment variables in your host's build settings. Share the hosted app with a group that already has technical interests in common so new members have someone to match with.
+
+## GitHub Pages
+
+The Pages workflow builds the app when changes reach `main`. A repository maintainer must enable GitHub Actions as the publishing source under **Settings → Pages**. Private repositories need a GitHub plan that supports Pages.
+
+To enable live accounts and matches, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository variables. The publishable key is included in the browser build. With both variables empty, Pages serves the demo. Once Pages publishes the app, add its exact URL to Supabase Auth's redirect allowlist.
