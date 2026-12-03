@@ -15,7 +15,7 @@ Open the URL printed by Vite and choose **Try the demo**. The demo matches your 
 
 Demo profiles stay in the browser tab and clear when you exit the demo or close the tab. Signed-in members see real matches first, followed by clearly labeled example members.
 
-Visitors can use **Browse people** before signing in. Members can publish or remove a separate nickname and topic list from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows clearly labeled examples until members opt in.
+Visitors can use **Browse people** before signing in. Members can publish or remove a separate listing with a nickname, work topics, and interests from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows clearly labeled examples until members opt in.
 
 ## Connect Supabase
 

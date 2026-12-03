@@ -147,7 +147,7 @@ async function showDirectory(section) {
   const list = section.querySelector('ul')
   status(section, 'Loading members…')
   try {
-    const { data, error } = supabase ? await supabase.rpc('coffee_directory') : { data: [] }
+    const { data, error } = supabase ? await supabase.rpc('coffee_directory_with_interests') : { data: [] }
     if (error) throw error
     const isExample = !data.length
     const members = isExample ? (await import('./demo.js')).directoryExamples : data
@@ -157,16 +157,23 @@ async function showDirectory(section) {
       : 'Members who choose to be listed.'
     function render() {
       const query = search.value.trim().toLowerCase()
-      const visible = members.filter(({ display_name, topics }) =>
-        `${display_name} ${topics}`.toLowerCase().includes(query))
+      const visible = members.filter(({ display_name, topics, interests }) =>
+        `${display_name} ${topics} ${interests ?? ''}`.toLowerCase().includes(query))
       list.replaceChildren(...visible.map(member => {
         const item = document.createElement('li')
         item.className = 'panel'
         const name = document.createElement('h3')
-        const topics = document.createElement('p')
         name.textContent = member.display_name
-        topics.textContent = member.topics
-        item.append(name, topics)
+        const details = document.createElement('dl')
+        for (const [label, text] of [['Worked on', member.topics], ['Curious about', member.interests]]) {
+          if (!text) continue
+          const title = document.createElement('dt')
+          const detail = document.createElement('dd')
+          title.textContent = label
+          detail.textContent = text
+          details.append(title, detail)
+        }
+        item.append(name, details)
         return item
       }))
       status(section, visible.length ? '' : 'No one matches that search.')
@@ -186,8 +193,10 @@ async function showListingEditor() {
       <form class="panel profile-form">
         <label for="display_name">Public nickname</label>
         <input id="display_name" name="display_name" maxlength="40" required>
-        <label for="topics">Public topics</label>
-        <input id="topics" name="topics" minlength="2" maxlength="100" placeholder="Chip design, random graphs" required>
+        <label for="topics">Worked on</label>
+        <input id="topics" name="topics" minlength="2" maxlength="100" placeholder="Chip simulation" required>
+        <label for="interests">Curious about <span class="optional">(optional)</span></label>
+        <input id="interests" name="interests" minlength="2" maxlength="100" placeholder="Compilers and hardware design">
         <div class="actions">
           <button type="submit" disabled>Publish listing</button>
           <button type="button" id="unlist" class="quiet" hidden>Unpublish listing</button>
@@ -203,7 +212,7 @@ async function showListingEditor() {
   const id = session.user.id
   form.querySelector('#back').onclick = showMatches
   status(form, 'Loading your listing…')
-  const { data, error } = await supabase.from('member_listings').select('display_name, topics').eq('member_id', id).maybeSingle()
+  const { data, error } = await supabase.from('member_listings').select('display_name, topics, interests').eq('member_id', id).maybeSingle()
   if (!form.isConnected) return
   if (error) {
     status(form, 'Couldn’t load your listing. Go back and try again.')
@@ -213,6 +222,7 @@ async function showListingEditor() {
   if (data) {
     form.elements.display_name.value = data.display_name
     form.elements.topics.value = data.topics
+    form.elements.interests.value = data.interests ?? ''
     unlist.hidden = false
     submit.textContent = 'Save public listing'
   }
@@ -226,7 +236,10 @@ async function showListingEditor() {
       try {
         const listing = Object.fromEntries([...new FormData(form)].map(([field, value]) => [field, value.trim()]))
         if (!listing.display_name || listing.topics.length < 2) throw new Error('Enter a nickname and at least one topic.')
-        const { error } = await supabase.from('member_listings').upsert({ member_id: id, ...listing })
+        if (listing.interests.length === 1) throw new Error('Enter at least two characters for interests or leave it blank.')
+        const { error } = await supabase.from('member_listings').upsert({
+          member_id: id, ...listing, interests: listing.interests || null,
+        })
         if (error) throw error
         unlist.hidden = false
         submit.textContent = 'Save public listing'
@@ -353,7 +366,7 @@ function matchCard(match) {
   card.innerHTML = `
     <div class="match-heading"><h2></h2></div>
     <dl class="match-reasons" aria-label="Why you matched"></dl>
-    <dl><dt>Has worked on</dt><dd></dd><dt>Wants to learn</dt><dd></dd></dl>`
+    <dl class="match-profile"><dt>Worked on</dt><dd></dd><dt>Curious about</dt><dd></dd></dl>`
   card.querySelector('h2').textContent = match.name
   if (match.example) {
     const tag = document.createElement('p')
@@ -361,10 +374,31 @@ function matchCard(match) {
     tag.textContent = 'Example member'
     card.querySelector('.match-heading').after(tag)
   }
-  const [experience, learning] = card.querySelectorAll('dl:last-child dd')
+  const [experience, learning] = card.querySelectorAll('.match-profile dd')
   experience.textContent = match.experience
   learning.textContent = match.learning
   const reasons = card.querySelector('.match-reasons')
+  const topicNames = new Map()
+  for (const word of `${match.experience} ${match.learning}`.split(/[^a-z0-9+#.-]+/i)) {
+    const term = word.replace(/^\.+|\.+$/g, '')
+    if (/[A-Z]/.test(term)) topicNames.set(term.toLowerCase(), term)
+  }
+  const displayTopic = topic => topicNames.get(topic) ?? topic
+  const [theirTopic] = match.learn_from_them.map(displayTopic)
+  const [yourTopic] = match.learn_from_you.map(displayTopic)
+  const [sharedTopic] = match.shared_interests.map(displayTopic)
+  const opener = document.createElement('p')
+  opener.className = 'match-opener'
+  if (theirTopic && yourTopic) {
+    opener.textContent = `Trade notes on ${theirTopic} and ${yourTopic}.`
+  } else if (theirTopic) {
+    opener.textContent = `Ask what they wish they’d known when they started with ${theirTopic}.`
+  } else if (yourTopic) {
+    opener.textContent = `Tell them how you got started with ${yourTopic}.`
+  } else if (sharedTopic) {
+    opener.textContent = `Compare what you each want to try with ${sharedTopic}.`
+  }
+  if (opener.textContent) reasons.before(opener)
   for (const [label, topics] of [
     ['Learn from them', match.learn_from_them],
     ['They want to learn', match.learn_from_you],
@@ -374,7 +408,7 @@ function matchCard(match) {
     const title = document.createElement('dt')
     const value = document.createElement('dd')
     title.textContent = label
-    value.textContent = topics.join(', ')
+    value.textContent = topics.map(displayTopic).join(', ')
     reasons.append(title, value)
   }
   return card

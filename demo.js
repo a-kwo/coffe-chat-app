@@ -51,6 +51,7 @@ const members = [
 export const directoryExamples = members.slice(0, 3).concat(members.slice(-1)).map(member => ({
   display_name: member.name,
   topics: member.experience,
+  interests: member.learning,
 }))
 
 const example = {
