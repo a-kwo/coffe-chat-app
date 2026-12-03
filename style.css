@@ -50,11 +50,6 @@ h1:focus { outline: none; }
   padding: clamp(3rem, 10vw, 8rem) 0 4rem;
 }
 .intro > p { font-size: 1.17rem; max-width: 32rem; margin-top: 1.35rem; }
-.example { margin-top: 2.6rem; max-width: 31rem; padding: 1.2rem 1.35rem; background: var(--sage); border-left: 3px solid var(--green); }
-.example h2 { font-family: inherit; font-weight: 650; font-size: 1rem; letter-spacing: 0; }
-.example dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .6rem 1.15rem; margin-top: .85rem; }
-.example dt { font-weight: 650; font-size: .9rem; line-height: 1.65; }
-.example dd { line-height: 1.45; color: var(--muted); }
 .panel { border: 1px solid var(--line); padding: clamp(1.25rem, 3vw, 2rem); border-radius: .65rem; background: var(--paper); }
 .panel > p { margin-top: .75rem; }
 #signup { box-shadow: 0 10px 28px rgb(54 45 26 / .07); }
@@ -118,3 +113,12 @@ button.quiet:hover { background: #ecf0e7; }
   .landing { grid-template-columns: 1fr; }
   .desktop-break { display: none; }
 }
+
+.browse-link { display: inline-block; margin-top: 1.2rem; font-weight: 650; text-underline-offset: .23em; }
+.directory { border-top: 1px solid var(--line); scroll-margin-top: 1.5rem; }
+.directory .workspace-head { align-items: end; }
+.directory h2 { font-size: clamp(2rem, 4vw, 2.65rem); }
+.directory .workspace-head p { margin-top: .45rem; }
+.directory-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .8rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.directory-list h3 { margin: 0; font: 400 1.4rem Georgia, serif; overflow-wrap: anywhere; }
+.directory-list p { overflow-wrap: anywhere; }

@@ -19,16 +19,18 @@
       <section class="intro">
         <h1>Find someone to<br class="desktop-break"> talk shop with.</h1>
         <p>Tell us about a technical problem you’ve worked on and something you’d like to learn. We’ll look for people you could trade notes with.</p>
-        <aside class="example">
-          <h2>What a match looks like</h2>
-          <dl>
-            <dt>You</dt><dd>Tuned slow Postgres queries. Curious about eBPF tracing.</dd>
-            <dt>Your match</dt><dd>Uses eBPF to debug services. Wants to get better at Postgres.</dd>
-          </dl>
-        </aside>
+        <a class="browse-link" href="#people">Browse people</a>
       </section>
       <section id="signup" class="panel" aria-labelledby="signup-title"></section>
     </div>
+    <section class="workspace directory" id="people" aria-labelledby="directory-title">
+      <div class="workspace-head">
+        <div><h2 id="directory-title">Browse people</h2><p>Members who choose to be listed.</p></div>
+        <div><label for="directory-search">Filter by name or topic</label><input id="directory-search" type="search" placeholder="Try Postgres or probability"></div>
+      </div>
+      <p role="status"></p>
+      <ul class="directory-list"></ul>
+    </section>
   </template>
   <script type="module" src="/src.js"></script>
 </body>

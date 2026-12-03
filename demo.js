@@ -27,105 +27,36 @@ function terms(body) {
 
 const both = (a, b) => a.filter(term => b.includes(term))
 
-// replyAfter is how long a member takes to share back, in milliseconds. Members
-// without it never reply, which leaves the introduction waiting.
 const members = [
-  {
-    id: 'aiko', name: 'Aiko', phone: '+12065550133', replyAfter: 5000,
-    experience: 'A Raft library in Go, and Kafka clusters for an event pipeline.',
-    learning: 'Kubernetes operators, and eBPF for network observability.',
-  },
-  {
-    id: 'amara', name: 'Amara', phone: '+13125550148', replyAfter: 4000,
-    experience: 'React and TypeScript frontends with GraphQL, and an accessibility audit of our design system.',
-    learning: 'Backend fundamentals: SQL, Postgres indexes, and API design.',
-  },
-  {
-    id: 'dev', name: 'Dev', phone: '+14085550183',
-    experience: 'WebAssembly runtimes: a JIT in C++, LLVM passes, and garbage collection.',
-    learning: 'Formal methods: TLA+ for the concurrency bugs that slip past testing.',
-  },
-  {
-    id: 'farid', name: 'Farid', phone: '+19175550109', replyAfter: 4500,
-    experience: 'Hypervisors: KVM, Firecracker microVMs, virtio devices, and live migration.',
-    learning: 'Confidential computing and GPU passthrough, and Rust for the device model.',
-  },
-  {
-    id: 'hana', name: 'Hana', phone: '+18085550197', replyAfter: 3000,
-    experience: 'Solo founder shipping with Next.js, Supabase, and Stripe. Python and Django before that.',
-    learning: 'iOS and Swift, and AWS with Terraform so I can move off my hosting provider.',
-  },
-  {
-    id: 'ingrid', name: 'Ingrid', phone: '+15035550176',
-    experience: 'Firmware in C for ARM Cortex-M microcontrollers, an RTOS, and Linux device drivers.',
-    learning: 'Embedded Rust, and firmware testing in CI.',
-  },
-  {
-    id: 'jonas', name: 'Jonas', phone: '+447700900141', replyAfter: 3000,
-    experience: 'Kubernetes on AWS for forty services: Terraform, Helm, Argo CD, and Prometheus.',
-    learning: 'Go, and Kubernetes operators as a replacement for my pile of YAML.',
-  },
-  {
-    id: 'kofi', name: 'Kofi', phone: '+14045550171',
-    experience: 'iOS in Swift and SwiftUI, and React Native with offline sync.',
-    learning: 'GraphQL and TypeScript on the server, and API design that mobile clients enjoy.',
-  },
-  {
-    id: 'lena', name: 'Lena', phone: '+16175550152', replyAfter: 4500,
-    experience: 'A data platform on Airflow, dbt, and Snowflake, with Kafka streams feeding Spark jobs.',
-    learning: 'Machine learning in production: PyTorch, feature stores, and honest model evaluation.',
-  },
-  {
-    id: 'mateo', name: 'Mateo', phone: '+15125550127', replyAfter: 3500,
-    experience: 'Rust on a storage engine: async I/O with Tokio, lock-free queues, and profiling with perf.',
-    learning: 'Distributed consensus: implementing Raft, and the internals of Postgres replication.',
-  },
-  {
-    id: 'mei', name: 'Mei', phone: '+16045550188', replyAfter: 3500,
-    experience: 'Graphics programming: WebGPU, shaders, and a game engine in C++.',
-    learning: 'Multiplayer networking and rollback netcode, and WebAssembly for shipping to browsers.',
-  },
-  {
-    id: 'noor', name: 'Noor', phone: '+447700900165', replyAfter: 5000,
-    experience: 'Application security: threat modeling, pentesting, and auth bugs in OAuth and SAML flows.',
-    learning: 'Rust and memory safety, and fuzzing parsers with AFL.',
-  },
-  {
-    id: 'olu', name: 'Olu', phone: '+17135550121', replyAfter: 3500,
-    experience: 'Python APIs with Django, Celery, and Redis for warehouse logistics.',
-    learning: 'React and TypeScript, and web security: OAuth and threat modeling.',
-  },
-  {
-    id: 'priya', name: 'Priya', phone: '+12125550114', replyAfter: 4000,
-    experience: 'Postgres for a payments API: partitioning, logical replication, and schema migrations with zero downtime.',
-    learning: 'Async Rust and Tokio.',
-  },
-  {
-    id: 'rafael', name: 'Rafael', phone: '+17865550190', replyAfter: 4000,
-    experience: 'Observability for a high-traffic API: OpenTelemetry tracing, Prometheus, Grafana, and incident reviews.',
-    learning: 'eBPF and Linux kernel internals, below the syscall layer.',
-  },
-  {
-    id: 'sam', name: 'Sam', phone: '+14155550101', replyAfter: 3000,
-    experience: 'Tracing latency in Linux services with eBPF and bpftrace, down to the scheduler and the network stack.',
-    learning: 'Reading Postgres query plans and tuning indexes.',
-  },
-  {
-    id: 'tomas', name: 'Tomás', phone: '+13035550160', replyAfter: 3000,
-    experience: 'Fine-tuning models in PyTorch and shipping LLM features: agents, RAG, and evals.',
-    learning: 'Kubernetes, GPU scheduling, and Spark for data pipelines.',
-  },
-  {
-    id: 'zoe', name: 'Zoe', phone: '+16465550194',
-    experience: 'Managing a platform team: hiring, roadmaps, and splitting a monolith into services.',
-    learning: 'LLMs and agents, and Python for prototyping with them.',
-  },
+  { id: 'aiko', name: 'Aiko', experience: 'I wrote a Raft library in Go.', learning: 'Kafka and eBPF.' },
+  { id: 'amara', name: 'Amara', experience: 'I built a React storefront.', learning: 'Postgres indexes.' },
+  { id: 'dev', name: 'Dev', experience: 'I worked at Etched on chip simulation.', learning: 'Compilers and LLVM.' },
+  { id: 'farid', name: 'Farid', experience: 'I worked on virtual machines at a cloud startup.', learning: 'GPU passthrough.' },
+  { id: 'hana', name: 'Hana', experience: 'I built a booking app with Supabase.', learning: 'Swift and iOS.' },
+  { id: 'ingrid', name: 'Ingrid', experience: 'I wrote firmware for a sensor board.', learning: 'Embedded Rust.' },
+  { id: 'jonas', name: 'Jonas', experience: 'I ran Kubernetes for a small team.', learning: 'Go and operators.' },
+  { id: 'kofi', name: 'Kofi', experience: 'I built an iOS app that works offline.', learning: 'GraphQL and TypeScript.' },
+  { id: 'lena', name: 'Lena', experience: 'I built a data pipeline with Airflow.', learning: 'PyTorch in production.' },
+  { id: 'mateo', name: 'Mateo', experience: 'I wrote a Rust storage engine.', learning: 'Raft and Postgres replication.' },
+  { id: 'mei', name: 'Mei', experience: 'I wrote shaders for a WebGPU game.', learning: 'Multiplayer networking.' },
+  { id: 'noor', name: 'Noor', experience: 'I audited OAuth sign-in flows.', learning: 'Rust and memory safety.' },
+  { id: 'olu', name: 'Olu', experience: 'I wrote a warehouse API in Django.', learning: 'React and TypeScript.' },
+  { id: 'priya', name: 'Priya', experience: 'I migrated a payments API to Postgres.', learning: 'Async Rust and Tokio.' },
+  { id: 'rafael', name: 'Rafael', experience: 'I added OpenTelemetry to an API.', learning: 'eBPF and Linux.' },
+  { id: 'sam', name: 'Sam', experience: 'I traced Linux services with eBPF.', learning: 'Postgres query plans.' },
+  { id: 'tomas', name: 'Tomás', experience: 'I fine-tuned a model in PyTorch.', learning: 'GPU scheduling.' },
+  { id: 'zoe', name: 'Zoe', experience: 'I did math research on random graphs.', learning: 'Probability and Python.' },
 ]
+
+export const directoryExamples = members.slice(0, 3).concat(members.slice(-1)).map(member => ({
+  display_name: member.name,
+  topics: member.experience,
+}))
 
 const example = {
   name: 'Riley',
-  experience: 'I tuned Postgres query plans and indexes for a dashboard that kept timing out.',
-  learning: 'I want to trace slow requests with eBPF and see what the Linux kernel is doing.',
+  experience: 'I tuned slow Postgres queries.',
+  learning: 'I want to try eBPF tracing.',
 }
 
 const hint = 'Name the tools you know and the ones you want to pick up, such as Postgres, Kubernetes, Rust, React, or PyTorch.'

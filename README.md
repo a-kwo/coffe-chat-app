@@ -15,6 +15,8 @@ Open the URL printed by Vite and choose **Try the demo**. The demo matches your 
 
 Demo profiles stay in the browser tab and clear when you exit the demo or close the tab. Signed-in members see real matches first, followed by clearly labeled example members.
 
+Visitors can use **Browse people** before signing in. Members can publish or remove a separate nickname and topic list from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows clearly labeled examples until members opt in.
+
 ## Connect Supabase
 
 1. Create a Supabase project and apply the migrations in [supabase/migrations](supabase/migrations) in order. Use the dashboard SQL Editor, or run `supabase db push` from an already linked project.

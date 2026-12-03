@@ -127,6 +127,7 @@ function showLanding() {
   profile = null
   account.replaceChildren()
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
+  void showDirectory(app.querySelector('#people'))
   if (supabase) {
     showEmail()
     return
@@ -139,6 +140,118 @@ function showLanding() {
     <p class="note">Connect Supabase to enable email sign-in and real matches.</p>
     <p role="status"></p>`
   signup.querySelector('.note').before(demoButton())
+}
+
+async function showDirectory(section) {
+  const search = section.querySelector('input')
+  const list = section.querySelector('ul')
+  status(section, 'Loading members…')
+  try {
+    const { data, error } = supabase ? await supabase.rpc('coffee_directory') : { data: [] }
+    if (error) throw error
+    const isExample = !data.length
+    const members = isExample ? (await import('./demo.js')).directoryExamples : data
+    if (!section.isConnected) return
+    section.querySelector('.workspace-head p').textContent = isExample
+      ? 'Example profiles. Members can choose to add a public listing.'
+      : 'Members who choose to be listed.'
+    function render() {
+      const query = search.value.trim().toLowerCase()
+      const visible = members.filter(({ display_name, topics }) =>
+        `${display_name} ${topics}`.toLowerCase().includes(query))
+      list.replaceChildren(...visible.map(member => {
+        const item = document.createElement('li')
+        item.className = 'panel'
+        const name = document.createElement('h3')
+        const topics = document.createElement('p')
+        name.textContent = member.display_name
+        topics.textContent = member.topics
+        item.append(name, topics)
+        return item
+      }))
+      status(section, visible.length ? '' : 'No one matches that search.')
+    }
+    search.addEventListener('input', render)
+    render()
+  } catch {
+    status(section, 'The member directory is temporarily unavailable.')
+  }
+}
+
+async function showListingEditor() {
+  app.innerHTML = `
+    <section class="workspace narrow">
+      <h1>Public listing</h1>
+      <p>Anyone can see this listing. Use a nickname and broad topics. Leave out your full name, contact details, school, and workplace.</p>
+      <form class="panel profile-form">
+        <label for="display_name">Public nickname</label>
+        <input id="display_name" name="display_name" maxlength="40" required>
+        <label for="topics">Public topics</label>
+        <input id="topics" name="topics" minlength="2" maxlength="100" placeholder="Chip design, random graphs" required>
+        <div class="actions">
+          <button type="submit" disabled>Publish listing</button>
+          <button type="button" id="unlist" class="quiet" hidden>Unpublish listing</button>
+          <button type="button" id="back" class="quiet">Back to matches</button>
+        </div>
+        <p role="status"></p>
+      </form>
+    </section>`
+  focusHeading()
+  const form = app.querySelector('form')
+  const submit = form.querySelector('[type=submit]')
+  const unlist = form.querySelector('#unlist')
+  const id = session.user.id
+  form.querySelector('#back').onclick = showMatches
+  status(form, 'Loading your listing…')
+  const { data, error } = await supabase.from('member_listings').select('display_name, topics').eq('member_id', id).maybeSingle()
+  if (!form.isConnected) return
+  if (error) {
+    status(form, 'Couldn’t load your listing. Go back and try again.')
+    return
+  }
+  status(form, '')
+  if (data) {
+    form.elements.display_name.value = data.display_name
+    form.elements.topics.value = data.topics
+    unlist.hidden = false
+    submit.textContent = 'Save public listing'
+  }
+  submit.disabled = false
+  let saving = false
+  form.onsubmit = event => {
+    event.preventDefault()
+    if (saving) return
+    run(submit, form, async () => {
+      saving = true
+      try {
+        const listing = Object.fromEntries([...new FormData(form)].map(([field, value]) => [field, value.trim()]))
+        if (!listing.display_name || listing.topics.length < 2) throw new Error('Enter a nickname and at least one topic.')
+        const { error } = await supabase.from('member_listings').upsert({ member_id: id, ...listing })
+        if (error) throw error
+        unlist.hidden = false
+        submit.textContent = 'Save public listing'
+        status(form, 'Your listing is visible in Browse people.')
+      } finally {
+        saving = false
+      }
+    })
+  }
+  unlist.onclick = () => {
+    if (saving) return
+    run(unlist, form, async () => {
+      saving = true
+      try {
+        const { error } = await supabase.from('member_listings').delete().eq('member_id', id)
+        if (error) throw error
+        unlist.hidden = true
+        submit.textContent = 'Publish listing'
+        status(form, 'Your listing was removed.')
+        if (form.isConnected) submit.focus()
+      } finally {
+        saving = false
+      }
+    })
+  }
 }
 
 function showEmail() {
@@ -196,9 +309,9 @@ function showProfile(editing = false) {
         <label for="name">First name or display name</label>
         <input name="name" id="name" maxlength="60" autocomplete="given-name" required>
         <label for="experience">What have you worked on?</label>
-        <textarea name="experience" id="experience" rows="4" minlength="10" maxlength="1200" placeholder="I tuned Postgres query plans for a dashboard that kept timing out." required></textarea>
+        <textarea name="experience" id="experience" rows="4" minlength="10" maxlength="1200" placeholder="I worked at Etched on chip simulation." required></textarea>
         <label for="learning">What do you want to learn?</label>
-        <textarea name="learning" id="learning" rows="4" minlength="10" maxlength="1200" placeholder="I want to trace slow requests with eBPF and understand the overhead." required></textarea>
+        <textarea name="learning" id="learning" rows="4" minlength="10" maxlength="1200" placeholder="I want to learn about random graphs." required></textarea>
         <div class="actions"><button type="submit">Find my matches</button></div>
         <p role="status"></p>
       </form>
@@ -318,6 +431,7 @@ async function showMatches() {
         <div><h1>Your matches</h1><p>People you can learn from and people who want to learn what you know.</p></div>
         <div class="actions">
           <button type="button" id="edit" class="quiet">Edit profile</button>
+          ${backend.demo ? '' : '<button type="button" id="listing" class="quiet">Public listing</button>'}
           ${backend.demo ? '' : '<button type="button" id="refresh" class="quiet">Refresh matches</button>'}
         </div>
       </div>
@@ -326,6 +440,8 @@ async function showMatches() {
     </section>`
   const workspace = app.querySelector('section')
   workspace.querySelector('#edit').onclick = () => showProfile(true)
+  const listing = workspace.querySelector('#listing')
+  if (listing) listing.onclick = showListingEditor
   const refresh = workspace.querySelector('#refresh')
   if (refresh) refresh.onclick = () => run(refresh, workspace, async () => {
     status(workspace, 'Finding matches…')
