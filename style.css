@@ -83,8 +83,7 @@ button:hover { background: #153b29; }
 button:disabled { opacity: .65; cursor: wait; }
 button.quiet { color: var(--green); background: transparent; border-color: var(--line); }
 button.quiet:hover { background: #ecf0e7; }
-[role="status"]:empty { display: none; }
-[role="status"] { margin-top: .7rem; }
+[role="status"]:not(:empty) { margin-top: .7rem; }
 .workspace { padding: clamp(2rem, 6vw, 4rem) 0; }
 .narrow { max-width: 42rem; }
 .workspace h1 { font-size: clamp(2.4rem, 5vw, 3.7rem); }
@@ -105,6 +104,7 @@ button.quiet:hover { background: #ecf0e7; }
 .match h2 { overflow-wrap: anywhere; }
 .match .actions { margin-top: 1.2rem; }
 .match .actions:empty { display: none; }
+.empty button { margin-top: 1rem; }
 
 @media (max-width: 720px) {
   .landing { grid-template-columns: 1fr; }

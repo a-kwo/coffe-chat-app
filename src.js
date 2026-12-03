@@ -85,11 +85,15 @@ function showPhone(phone = '') {
     run(form.querySelector('button'), form, async () => {
       const entered = form.phone.value.replace(/[\s().-]/g, '')
       if (!/^\+[1-9]\d{7,14}$/.test(entered)) throw new Error('Enter a mobile number with its country code, like +1.')
-      const { error } = await supabase.auth.signInWithOtp({ phone: entered })
-      if (error) throw error
+      await sendCode(entered)
       showCode(entered)
     })
   }
+}
+
+async function sendCode(phone) {
+  const { error } = await supabase.auth.signInWithOtp({ phone })
+  if (error) throw error
 }
 
 function showCode(phone) {
@@ -100,14 +104,23 @@ function showCode(phone) {
     <form>
       <label for="token">Verification code</label>
       <input id="token" name="token" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-      <button type="submit">Verify number</button>
-      <button type="button" class="quiet">Change number</button>
+      <div class="actions">
+        <button type="submit">Verify number</button>
+        <button type="button" class="quiet" id="resend">Resend code</button>
+        <button type="button" class="quiet" id="change-number">Change number</button>
+      </div>
       <p role="status"></p>
     </form>`
   signup.querySelector('#sent-to').textContent = `Enter the six-digit code sent to ${phone}.`
   const form = signup.querySelector('form')
   form.token.focus()
-  form.querySelector('.quiet').onclick = () => {
+  const resend = form.querySelector('#resend')
+  resend.onclick = () => run(resend, form, async () => {
+    await sendCode(phone)
+    status(form, 'A new code is on its way.')
+    if (form.isConnected) form.token.focus()
+  })
+  form.querySelector('#change-number').onclick = () => {
     showPhone(phone)
     document.querySelector('#phone').focus()
   }
@@ -117,7 +130,11 @@ function showCode(phone) {
       const { data, error } = await supabase.auth.verifyOtp({ phone, token: form.token.value, type: 'sms' })
       if (error) throw error
       session = data.session
-      await showDashboard()
+      try {
+        await showDashboard()
+      } catch {
+        status(form, 'Your number is verified. Reload this page to finish loading your profile.')
+      }
     })
   }
 }
@@ -173,6 +190,7 @@ function showProfile(editing = false) {
         const { error } = await supabase.from('profiles').upsert({ id: session.user.id, ...draft })
         if (error) throw error
       }
+      if (!form.isConnected) return
       profile = draft
       await showMatches()
     })
@@ -280,6 +298,14 @@ async function showMatches() {
           <h2>No matches yet</h2>
           <p>${demo ? 'Try mentioning Postgres or eBPF in your profile to match the demo member.' : 'Add specific tools or topics to your profile, or share Coffee Chat with someone who might be interested.'}</p>
         </article>`
+      if (!demo && navigator.clipboard) {
+        const copy = button('Copy invite link', 'quiet')
+        copy.onclick = () => run(copy, workspace, async () => {
+          await navigator.clipboard.writeText(new URL('./', location.href).href)
+          status(workspace, 'Invite link copied.')
+        })
+        list.querySelector('.empty').append(copy)
+      }
     }
   } catch (error) {
     status(workspace, error.message)
