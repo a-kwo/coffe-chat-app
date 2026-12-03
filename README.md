@@ -11,7 +11,13 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The local demo uses one fictional profile. To see a match, mention Postgres experience and an interest in learning eBPF. Demo data stays in memory and clears on reload.
+Open the URL printed by Vite and choose **Try the demo**. The demo matches your profile against 18 fictional members using the same rules as the database. Write your own profile or use **Fill in an example**.
+
+Up to two members who want to learn something you know will already have asked to chat. Share your number with one of them and both numbers appear. Most other members share back a few seconds after you do, and a few never reply. Every phone number is fictional.
+
+Demo data stays in the browser tab. It survives a reload and clears when you exit the demo or close the tab. Once Supabase is connected, the sign-in screen still offers the demo.
+
+Signed-in members see their real matches first, then the same fictional members under **Example members**, so the page is never empty while the group is small. Introductions with example members stay in the member's browser and are never sent to Supabase.
 
 ## Connect Supabase
 

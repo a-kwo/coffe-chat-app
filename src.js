@@ -5,14 +5,38 @@ const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.me
 const supabase = url && key ? createClient(url, key) : null
 const app = document.querySelector('#app')
 const account = document.querySelector('#account')
-const example = {
-  name: 'Sam',
-  experience: 'I’ve used eBPF and bpftrace to track down latency in Linux services.',
-  learning: 'I want to get better at reading Postgres query plans and tuning indexes.',
-}
+const demoKey = 'coffee-chat-demo'
 let session
 let profile
-let demo = false
+let backend
+let loads = 0
+
+const live = {
+  async profile() {
+    const { data, error } = await supabase.from('profiles').select('name, experience, learning')
+      .eq('id', session.user.id).maybeSingle()
+    if (error) throw error
+    return data
+  },
+  async saveProfile(draft) {
+    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, ...draft })
+    if (error) throw error
+  },
+  async matches() {
+    const { data, error } = await supabase.rpc('coffee_matches')
+    if (error) throw error
+    return data
+  },
+  async setIntro(id, share) {
+    const { error } = await supabase.rpc('set_coffee_intro', { person_id: id, share })
+    if (error) throw error
+  },
+  async signOut() {
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    if (error) throw error
+    session = null
+  },
+}
 
 function button(label, className = '') {
   const element = document.createElement('button')
@@ -44,8 +68,89 @@ async function run(control, container, task) {
   }
 }
 
+function stored(storage, key) {
+  try {
+    return JSON.parse(window[storage].getItem(key))
+  } catch {
+    return null
+  }
+}
+
+function store(storage, key, state) {
+  try {
+    if (state) window[storage].setItem(key, JSON.stringify(state))
+    else window[storage].removeItem(key)
+  } catch {
+    // Without storage the fictional members still work until the page reloads.
+  }
+}
+
+const saveDemo = state => store('sessionStorage', demoKey, state)
+
+async function fictionalMembers(saved, save) {
+  const { createDemo } = await import('./demo.js')
+  const members = createDemo(saved, save)
+  members.subscribe(message => {
+    const workspace = app.querySelector('.matches')?.closest('section')
+    if (workspace) loadMatches(workspace, message)
+  })
+  return members
+}
+
+async function startDemo(saved) {
+  backend = await fictionalMembers(saved, saveDemo)
+}
+
+// A signed-in member sees real matches first, then the fictional members as
+// labelled examples. Introductions with examples never leave this browser.
+async function useAccount() {
+  saveDemo(null)
+  backend = live
+  try {
+    const key = `${demoKey}:${session.user.id}`
+    const examples = await fictionalMembers(stored('localStorage', key), state => store('localStorage', key, state))
+    backend = {
+      async profile() {
+        const mine = await live.profile()
+        if (mine) await examples.saveProfile(mine)
+        return mine
+      },
+      async saveProfile(draft) {
+        await live.saveProfile(draft)
+        await examples.saveProfile(draft)
+      },
+      async matches() {
+        const real = await live.matches()
+        return [...real, ...(await examples.matches()).map(match => ({ ...match, example: true }))]
+      },
+      setIntro: (id, share, example) => (example ? examples : live).setIntro(id, share),
+      async signOut() {
+        await live.signOut()
+        await examples.signOut()
+      },
+    }
+  } catch {
+    // Real matches still work if the examples fail to load.
+  }
+}
+
+function demoButton(className) {
+  const enter = button('Try the demo', className)
+  enter.onclick = () => run(enter, document.querySelector('#signup'), async () => {
+    await startDemo()
+    showProfile()
+  })
+  return enter
+}
+
+function demoNote(next) {
+  return backend.demo
+    ? `<p class="demo-note"><strong>Demo.</strong> Everyone you meet here is fictional, and what you write stays in this browser. ${next}</p>`
+    : ''
+}
+
 function showLanding() {
-  demo = false
+  backend = null
   profile = null
   account.replaceChildren()
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
@@ -57,13 +162,10 @@ function showLanding() {
   const signup = document.querySelector('#signup')
   signup.innerHTML = `
     <h2 id="signup-title">Try a coffee chat</h2>
-    <p>Preview the profile and matching flow with a fictional member.</p>
-    <button type="button">Try the demo</button>
-    <p class="note">Connect Supabase to enable SMS signup and real matches.</p>`
-  signup.querySelector('button').onclick = () => {
-    demo = true
-    showProfile()
-  }
+    <p>Write a profile, see who you match with among fictional members, and trade numbers.</p>
+    <p class="note">Connect Supabase to enable SMS signup and real matches.</p>
+    <p role="status"></p>`
+  signup.querySelector('.note').before(demoButton())
 }
 
 function showPhone(phone = '') {
@@ -77,7 +179,11 @@ function showPhone(phone = '') {
       <p class="note">Include your country code. Your number stays private until you and a match both agree to share.</p>
       <button type="submit">Text me a code</button>
       <p role="status"></p>
-    </form>`
+    </form>
+    <div class="demo-offer">
+      <p class="note">Want a look first? The demo has fictional members and needs no phone number.</p>
+    </div>`
+  signup.querySelector('.demo-offer').append(demoButton('quiet'))
   const form = signup.querySelector('form')
   form.phone.value = phone
   form.onsubmit = event => {
@@ -130,6 +236,7 @@ function showCode(phone) {
       const { data, error } = await supabase.auth.verifyOtp({ phone, token: form.token.value, type: 'sms' })
       if (error) throw error
       session = data.session
+      await useAccount()
       try {
         await showDashboard()
       } catch {
@@ -140,13 +247,9 @@ function showCode(phone) {
 }
 
 function showAccount() {
-  const exit = button(demo ? 'Exit demo' : 'Sign out', 'quiet')
+  const exit = button(backend.demo ? 'Exit demo' : 'Sign out', 'quiet')
   exit.onclick = () => run(exit, app, async () => {
-    if (!demo) {
-      const { error } = await supabase.auth.signOut({ scope: 'local' })
-      if (error) throw error
-      session = null
-    }
+    await backend.signOut()
     showLanding()
     focusHeading()
   })
@@ -154,11 +257,13 @@ function showAccount() {
 }
 
 function showProfile(editing = false) {
+  const fields = ['name', 'experience', 'learning']
   showAccount()
   app.innerHTML = `
     <section class="workspace narrow">
+      ${demoNote('Matches come from the tools and topics you mention.')}
       <h1>${editing ? 'Edit your profile' : 'Make your profile'}</h1>
-      <p>Give someone a specific topic they can ask you about. Other signed-in members may see these answers in their matches.</p>
+      <p>Give someone a specific topic they can ask you about.${backend.demo ? '' : ' Other signed-in members may see these answers in their matches.'}</p>
       <form class="panel profile-form">
         <label for="name">First name or display name</label>
         <input name="name" id="name" maxlength="60" autocomplete="given-name" required>
@@ -171,25 +276,28 @@ function showProfile(editing = false) {
       </form>
     </section>`
   const form = app.querySelector('form')
-  for (const field of ['name', 'experience', 'learning']) {
-    form.elements[field].value = profile?.[field] ?? ''
-  }
+  const submit = form.querySelector('[type=submit]')
+  for (const field of fields) form.elements[field].value = profile?.[field] ?? ''
   if (editing) {
     const cancel = button('Cancel', 'quiet')
     cancel.onclick = showMatches
-    form.querySelector('.actions').append(cancel)
+    submit.after(cancel)
+  } else if (backend.demo) {
+    const fill = button('Fill in an example', 'quiet')
+    fill.onclick = () => {
+      for (const field of fields) form.elements[field].value = backend.example[field]
+      submit.focus()
+    }
+    submit.after(fill)
   }
   form.onsubmit = event => {
     event.preventDefault()
-    run(form.querySelector('[type=submit]'), form, async () => {
+    run(submit, form, async () => {
       const draft = Object.fromEntries([...new FormData(form)].map(([field, value]) => [field, value.trim()]))
       if (!draft.name || draft.experience.length < 10 || draft.learning.length < 10) {
         throw new Error('Enter your name and at least 10 characters for each answer.')
       }
-      if (!demo) {
-        const { error } = await supabase.from('profiles').upsert({ id: session.user.id, ...draft })
-        if (error) throw error
-      }
+      await backend.saveProfile(draft)
       if (!form.isConnected) return
       profile = draft
       await showMatches()
@@ -198,27 +306,22 @@ function showProfile(editing = false) {
   focusHeading()
 }
 
-function demoMatches() {
-  const terms = text => new Set(text.toLowerCase().match(/[a-z0-9+#]+/g))
-  const hits = (a, b) => [...terms(a)].filter(term => terms(b).has(term))
-  const relevant = new Set(['ebpf', 'linux', 'postgres', 'bpftrace', 'indexes', 'latency', 'query'])
-  const topics = [...new Set([
-    ...hits(profile.learning, example.experience),
-    ...hits(profile.experience, example.learning),
-    ...hits(profile.learning, example.learning),
-  ])].filter(term => relevant.has(term))
-  return topics.length ? [{ ...example, topics, id: 'demo' }] : []
-}
-
-function matchCard(match, container) {
+function matchCard(match, workspace) {
   const card = document.createElement('article')
   card.className = 'panel match'
+  card.dataset.id = match.id
   card.innerHTML = `
     <div class="match-heading"><h2></h2><p class="match-state"></p></div>
     <ul class="topics" aria-label="Overlapping topics"></ul>
     <dl><dt>Has worked on</dt><dd></dd><dt>Wants to learn</dt><dd></dd></dl>
     <div class="actions"></div>`
   card.querySelector('h2').textContent = match.name
+  if (match.example) {
+    const tag = document.createElement('p')
+    tag.className = 'example-tag'
+    tag.textContent = 'Example member'
+    card.querySelector('.match-heading').after(tag)
+  }
   const [experience, learning] = card.querySelectorAll('dd')
   experience.textContent = match.experience
   learning.textContent = match.learning
@@ -228,12 +331,8 @@ function matchCard(match, container) {
     card.querySelector('ul').append(li)
   }
   card.querySelector('ul').hidden = !match.topics.length
-  const state = card.querySelector('.match-state')
-  if (demo) {
-    state.textContent = 'Demo match'
-    return card
-  }
 
+  const state = card.querySelector('.match-state')
   const actions = card.querySelector('.actions')
   if (match.phone) {
     state.textContent = 'Numbers shared'
@@ -250,73 +349,90 @@ function matchCard(match, container) {
     match.outgoing ? 'Withdraw sharing' : 'Share my number',
     match.outgoing ? 'quiet' : '',
   )
-  share.onclick = () => run(share, container, async () => {
-    const { error } = await supabase.rpc('set_coffee_intro', { person_id: match.id, share: !match.outgoing })
-    if (error) throw error
-    await showMatches()
+  share.onclick = () => run(share, workspace, async () => {
+    await backend.setIntro(match.id, !match.outgoing, match.example)
+    await loadMatches(workspace, '', match.id)
   })
   actions.append(share)
   return card
+}
+
+function emptyCard(workspace) {
+  const card = document.createElement('article')
+  card.className = 'panel empty'
+  card.innerHTML = '<h2>No matches yet</h2><p></p>'
+  card.querySelector('p').textContent = backend.hint
+    ?? 'Add specific tools or topics to your profile, or share Coffee Chat with someone who might be interested.'
+  if (!backend.demo && navigator.clipboard) {
+    const copy = button('Copy invite link', 'quiet')
+    copy.onclick = () => run(copy, workspace, async () => {
+      await navigator.clipboard.writeText(new URL('./', location.href).href)
+      status(workspace, 'Invite link copied.')
+    })
+    card.append(copy)
+  }
+  return card
+}
+
+// Redraws the list in place. Focus stays on the card the person was using,
+// which is `focusId` after sharing or withdrawing, even when the card moves.
+async function loadMatches(workspace, message = '', focusId) {
+  const load = ++loads
+  const list = workspace.querySelector('.matches')
+  try {
+    const matches = await backend.matches()
+    if (load !== loads || !workspace.isConnected) return
+    focusId ??= document.activeElement?.closest('.match')?.dataset.id
+    status(workspace, message)
+    const real = matches.filter(match => !match.example)
+    const examples = matches.filter(match => match.example)
+    const cards = real.length ? real.map(match => matchCard(match, workspace)) : [emptyCard(workspace)]
+    if (examples.length) {
+      const head = document.createElement('div')
+      head.className = 'examples-head'
+      head.innerHTML = `
+        <h2>Example members</h2>
+        <p>These people are fictional. They show how matching and sharing numbers work while the group is small. Nothing you do with them is sent to anyone.</p>`
+      cards.push(head, ...examples.map(match => matchCard(match, workspace)))
+    }
+    list.replaceChildren(...cards)
+    if (focusId) {
+      [...list.children].find(card => card.dataset.id === focusId)?.querySelector('button').focus()
+    }
+  } catch (error) {
+    if (load === loads && workspace.isConnected) status(workspace, error.message)
+  }
 }
 
 async function showMatches() {
   showAccount()
   app.innerHTML = `
     <section class="workspace">
+      ${demoNote('Share your number with a match to see how introductions work.')}
       <div class="workspace-head">
-        <div><h1>Your matches</h1><p>${demo ? 'This demo uses a fictional member.' : 'Both people must choose to share before either number appears.'}</p></div>
-        <div class="actions"><button type="button" id="edit" class="quiet">Edit profile</button>
-          ${demo ? '' : '<button type="button" id="refresh" class="quiet">Refresh</button>'}
+        <div><h1>Your matches</h1><p>Both people must choose to share before either number appears.</p></div>
+        <div class="actions">
+          <button type="button" id="edit" class="quiet">Edit profile</button>
+          <button type="button" id="refresh" class="quiet">Refresh</button>
         </div>
       </div>
       <p role="status"></p>
       <div class="matches"></div>
     </section>`
-  app.querySelector('#edit').onclick = () => showProfile(true)
-  const refresh = app.querySelector('#refresh')
-  if (refresh) refresh.onclick = showMatches
-  focusHeading()
-
   const workspace = app.querySelector('section')
-  const list = workspace.querySelector('.matches')
+  workspace.querySelector('#edit').onclick = () => showProfile(true)
+  const refresh = workspace.querySelector('#refresh')
+  refresh.onclick = () => run(refresh, workspace, async () => {
+    status(workspace, 'Finding matches…')
+    await loadMatches(workspace)
+  })
+  focusHeading()
   status(workspace, 'Finding matches…')
-  try {
-    let matches
-    if (demo) {
-      matches = demoMatches()
-    } else {
-      const { data, error } = await supabase.rpc('coffee_matches')
-      if (error) throw error
-      matches = data
-    }
-    status(workspace, '')
-    if (matches.length) {
-      list.replaceChildren(...matches.map(match => matchCard(match, workspace)))
-    } else {
-      list.innerHTML = `
-        <article class="panel empty">
-          <h2>No matches yet</h2>
-          <p>${demo ? 'Try mentioning Postgres or eBPF in your profile to match the demo member.' : 'Add specific tools or topics to your profile, or share Coffee Chat with someone who might be interested.'}</p>
-        </article>`
-      if (!demo && navigator.clipboard) {
-        const copy = button('Copy invite link', 'quiet')
-        copy.onclick = () => run(copy, workspace, async () => {
-          await navigator.clipboard.writeText(new URL('./', location.href).href)
-          status(workspace, 'Invite link copied.')
-        })
-        list.querySelector('.empty').append(copy)
-      }
-    }
-  } catch (error) {
-    status(workspace, error.message)
-  }
+  await loadMatches(workspace)
 }
 
 async function showDashboard() {
-  const { data, error } = await supabase.from('profiles').select('name, experience, learning')
-    .eq('id', session.user.id).maybeSingle()
-  if (error) throw error
-  profile = data
+  profile = await backend.profile()
   if (profile) await showMatches()
   else showProfile()
 }
@@ -328,7 +444,13 @@ async function start() {
       if (error) throw error
       session = data.session
     }
-    if (session) await showDashboard()
+    const demo = !session && stored('sessionStorage', demoKey)
+    if (session) {
+      await useAccount()
+    } else if (demo?.profile) {
+      await startDemo(demo)
+    }
+    if (backend) await showDashboard()
     else showLanding()
   } catch (error) {
     app.innerHTML = '<section class="workspace narrow"><h1>Couldn’t load Coffee Chat</h1><p role="status"></p><a href="./">Try again</a></section>'
