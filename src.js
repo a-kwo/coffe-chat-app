@@ -76,6 +76,7 @@ function showLanding() {
   profile = null
   account.replaceChildren()
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
+  app.append(document.querySelector('#member-directory').content.cloneNode(true))
   void showDirectory(app.querySelector('#people'))
   if (supabase) {
     showCredentials(true)
@@ -277,14 +278,51 @@ function showCredentials(signUp = false, username = '', message = '') {
   }
 }
 
-function showAccount() {
+function showDirectoryPage() {
+  const previous = app.querySelector(':scope > section')
+  const previousScroll = window.scrollY
+  const returnLabel = previous.querySelector('.matches') ? 'Back to matches' : 'Back to profile'
+  previous.hidden = true
+  app.append(document.querySelector('#member-directory').content.cloneNode(true))
+
+  const directory = app.querySelector('#people')
+  directory.classList.add('signed-in-directory')
+  const heading = document.createElement('h1')
+  const oldHeading = directory.querySelector('h2')
+  heading.id = oldHeading.id
+  heading.textContent = oldHeading.textContent
+  oldHeading.replaceWith(heading)
+
+  const back = button(returnLabel, 'quiet')
+  back.classList.add('directory-back')
+  back.onclick = () => {
+    directory.remove()
+    previous.hidden = false
+    showAccount()
+    account.querySelector('button').focus({ preventScroll: true })
+    window.scrollTo(0, previousScroll)
+  }
+  directory.prepend(back)
+  showAccount(true)
+  heading.tabIndex = -1
+  heading.focus({ preventScroll: true })
+  window.scrollTo(0, 0)
+  void showDirectory(directory)
+}
+
+function showAccount(inDirectory = false) {
   const exit = button('Sign out', 'quiet')
-  exit.onclick = () => run(exit, app, async () => {
+  exit.onclick = () => run(exit, app.querySelector(':scope > section:not([hidden])'), async () => {
     await live.signOut()
     showLanding()
     focusHeading()
   })
   account.replaceChildren(exit)
+  if (!inDirectory) {
+    const browse = button('Browse people', 'quiet')
+    browse.onclick = showDirectoryPage
+    account.prepend(browse)
+  }
 }
 
 function showProfile(editing = false) {
@@ -467,7 +505,7 @@ async function start() {
 function refreshOnReturn() {
   if (document.visibilityState !== 'visible' || Date.now() - lastMatchRequest < refreshAfter) return
   const workspace = document.querySelector('#refresh')?.closest('section')
-  if (workspace && !workspace.querySelector('.matches').contains(document.activeElement)) {
+  if (workspace && !workspace.hidden && !workspace.querySelector('.matches').contains(document.activeElement)) {
     void loadMatches(workspace)
   }
 }

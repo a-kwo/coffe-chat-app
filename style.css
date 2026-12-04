@@ -168,3 +168,13 @@ button.quiet:hover { background: #ecf0e7; }
 .availability-key span { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; }
 .availability-key span::before { content: ""; width: .7rem; height: .7rem; border-radius: .15rem; background: #73946b; }
 .availability-key span:last-child::before { background: var(--green); }
+
+#account { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+.site-head { gap: .65rem; }
+.brand { flex-shrink: 0; }
+.signed-in-directory { border-top: 0; }
+.directory-back { margin-bottom: 1.3rem; }
+
+@media (max-width: 480px) {
+  .site-head:has(#account button) { flex-wrap: wrap; }
+}
