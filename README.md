@@ -15,6 +15,8 @@ Open the URL printed by Vite and create an account with a username and password.
 
 Visitors can use **Browse people** before signing in. Members can publish or remove a separate listing with a nickname, work topics, and interests from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows only listings published by members.
 
+Select **Find a time** on a match to share 30-minute options for the next seven days. The grid uses your local time zone. When both people save their selections, the grid highlights the overlap.
+
 ## Connect Supabase
 
 1. Create a Supabase project and apply the migrations in [supabase/migrations](supabase/migrations) in order. Use the dashboard SQL Editor, or run `supabase db push` from an already linked project.

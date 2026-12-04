@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
+import { openAvailability } from './availability.js'
 
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env
 const supabase = url && key ? createClient(url, key) : null
@@ -24,6 +25,13 @@ const live = {
   },
   async matches() {
     const { data, error } = await supabase.rpc('coffee_ranked_matches')
+    if (error) throw error
+    return data
+  },
+  async availability(id, slots) {
+    const args = { other_id: id }
+    if (slots) args.selected_slots = slots
+    const { data, error } = await supabase.rpc('boba_match_availability', args).single()
     if (error) throw error
     return data
   },
@@ -366,6 +374,10 @@ function matchCard(match) {
     value.textContent = topics.map(displayTopic).join(', ')
     reasons.append(title, value)
   }
+  const findTime = button('Find a time', 'quiet')
+  findTime.classList.add('match-time')
+  findTime.onclick = () => openAvailability(match, live.availability)
+  card.append(findTime)
   return card
 }
 
