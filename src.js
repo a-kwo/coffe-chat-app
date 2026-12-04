@@ -90,7 +90,7 @@ function showLanding() {
     <p>Connect Supabase to enable sign-in and member browsing.</p>`
 }
 
-function directoryCard(member) {
+function directoryCard(member, isExample = false) {
   const item = document.createElement('li')
   item.className = 'panel'
   const name = document.createElement('h3')
@@ -104,14 +104,22 @@ function directoryCard(member) {
     detail.textContent = text
     details.append(title, detail)
   }
-  item.append(name, details)
+  const heading = document.createElement('div')
+  heading.className = 'directory-card-heading'
+  heading.append(name)
+  if (isExample) {
+    const tag = document.createElement('span')
+    tag.className = 'directory-example'
+    tag.textContent = 'Example'
+    heading.append(tag)
+  }
+  item.append(heading, details)
   return item
 }
 
 async function showDirectory(section) {
   const search = section.querySelector('input')
-  const realList = section.querySelector('#member-listings')
-  const sampleList = section.querySelector('#sample-listings')
+  const list = section.querySelector('#people-list')
   let members = []
   let notice = supabase ? 'Loading member listings…' : 'Member listings are unavailable.'
 
@@ -122,10 +130,10 @@ async function showDirectory(section) {
       normalize(`${display_name} ${topics} ${interests ?? ''}`).includes(query)
     const real = members.filter(matches)
     const samples = samplePeople.filter(matches)
-    realList.parentElement.hidden = !real.length
-    sampleList.parentElement.hidden = !samples.length
-    realList.replaceChildren(...real.map(directoryCard))
-    sampleList.replaceChildren(...samples.map(directoryCard))
+    list.replaceChildren(
+      ...real.map(member => directoryCard(member)),
+      ...samples.map(member => directoryCard(member, true)),
+    )
     const noResults = !real.length && !samples.length
     status(section, [notice, noResults ? 'No profiles match that search.' : ''].filter(Boolean).join(' '))
   }

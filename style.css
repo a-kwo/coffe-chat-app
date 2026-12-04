@@ -179,6 +179,5 @@ button.quiet:hover { background: #ecf0e7; }
   .site-head:has(#account button) { flex-wrap: wrap; }
 }
 
-.directory-group { margin-top: 1.5rem; }
-.directory .directory-group h2 { font-size: 1.5rem; }
-.directory-group > p { margin-top: .4rem; }
+.directory-card-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem; }
+.directory-example { color: var(--muted); font-size: .8rem; }
