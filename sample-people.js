@@ -19,7 +19,7 @@ export const samplePeople = [
   ['Aisha', 'I edited a podcast about local elections.', 'Interviewing and civic education.'],
   ['Núria', 'I built a puzzle game from paper cutouts.', 'Illustration and printmaking.'],
   ['Samir', 'I trained a model to identify bird calls.', 'Bird migration and edge ML.'],
-].map(([display_name, topics, interests]) => ({ display_name, topics, interests }))
+].map(([display_name, topics, interests], id) => ({ id, display_name, topics, interests }))
 
 const ignored = new Set(`a an and about at as be been but by for from had has have how i in is it me
   my of on or our that the their them there they this to up us was we were what when where which

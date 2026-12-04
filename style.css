@@ -181,3 +181,9 @@ button.quiet:hover { background: #ecf0e7; }
 
 .directory-card-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem; }
 .directory-example { color: var(--muted); font-size: .8rem; }
+
+.directory-action { margin-top: .9rem; }
+.chat-requests { margin-top: 1.5rem; }
+.chat-requests ul { list-style: none; padding: 0; margin: .7rem 0 0; }
+.chat-request { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding-block: .7rem; }
+.chat-request + .chat-request { border-top: 1px solid var(--line); }

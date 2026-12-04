@@ -15,6 +15,8 @@ Open the URL printed by Vite and create an account with a username and password.
 
 Visitors can use **Browse people** before signing in. Signed-in members can open it from the header to browse beyond their matches. Members can publish or remove a separate listing with a nickname, work topics, and interests from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows opted-in member listings and clearly labeled fictional examples. Example matches are labeled and support practice scheduling with simulated times. Practice selections stay in memory in the current tab.
 
+Use **Request chat** on a member’s directory card to reach out without a match. The other person can accept or decline under **Chat requests**. Accepted requests unlock the same availability grid as a match. Any example card also offers **Try a chat**, which opens its practice grid.
+
 Select **Find a time** on a match to share 30-minute options for the next seven days. The grid uses your local time zone. When both people save their selections, the grid highlights the overlap.
 
 ## Connect Supabase

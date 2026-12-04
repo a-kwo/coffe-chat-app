@@ -10,6 +10,7 @@ const account = document.querySelector('#account')
 let session
 let profile
 let loads = 0
+let requestLoads = 0
 let lastMatchRequest = 0
 const refreshAfter = 60_000
 
@@ -91,7 +92,7 @@ function showLanding() {
     <p>Connect Supabase to enable sign-in and member browsing.</p>`
 }
 
-function directoryCard(member, isExample = false) {
+function directoryCard(member, isExample, action) {
   const item = document.createElement('li')
   item.className = 'panel'
   const name = document.createElement('h3')
@@ -115,12 +116,14 @@ function directoryCard(member, isExample = false) {
     heading.append(tag)
   }
   item.append(heading, details)
+  if (action) item.append(action)
   return item
 }
 
 async function showDirectory(section) {
   const search = section.querySelector('input')
   const list = section.querySelector('#people-list')
+  const outcomes = new Map()
   let members = []
   let notice = supabase ? 'Loading member listings…' : 'Member listings are unavailable.'
 
@@ -132,18 +135,48 @@ async function showDirectory(section) {
     const real = members.filter(matches)
     const samples = samplePeople.filter(matches)
     list.replaceChildren(
-      ...real.map(member => directoryCard(member)),
-      ...samples.map(member => directoryCard(member, true)),
+      ...real.map(member => directoryCard(member, false, requestButton(member))),
+      ...samples.map(member => directoryCard(member, true, practiceButton(member))),
     )
     const noResults = !real.length && !samples.length
     status(section, [notice, noResults ? 'No profiles match that search.' : ''].filter(Boolean).join(' '))
+  }
+
+  function requestButton(member) {
+    if (!session || !profile || member.own_listing || !member.listing_id) return null
+    const result = outcomes.get(member.listing_id)
+    const labels = { pending: 'Request sent', incoming: 'They requested a chat', accepted: 'Chat accepted', closed: 'Request closed' }
+    const control = button(labels[result] ?? 'Request chat', 'quiet')
+    control.disabled = Boolean(result)
+    control.classList.add('directory-action')
+    control.onclick = async () => {
+      await run(control, section, async () => {
+        const { data, error } = await supabase.rpc('boba_request_chat', { target_listing: member.listing_id })
+        if (error) throw error
+        outcomes.set(member.listing_id, data)
+        control.textContent = labels[data]
+        status(section, data === 'pending' ? 'Request sent. It’ll appear under Chat requests.' : 'See Chat requests for the latest status.')
+      })
+      control.disabled = outcomes.has(member.listing_id)
+    }
+    return control
+  }
+
+  function practiceButton(member) {
+    if (!session) return null
+    const control = button('Try a chat', 'quiet')
+    control.classList.add('directory-action')
+    control.onclick = () => openAvailability({
+      id: member.id, name: member.display_name, isExample: true,
+    }, practiceAvailability)
+    return control
   }
 
   search.addEventListener('input', render)
   render()
   if (!supabase) return
   try {
-    const { data, error } = await supabase.rpc('coffee_directory_with_interests')
+    const { data, error } = await supabase.rpc('boba_chat_directory')
     if (error) throw error
     members = data
     notice = data.length ? '' : 'No member listings yet.'
@@ -314,6 +347,11 @@ function showDirectoryPage() {
   heading.textContent = oldHeading.textContent
   oldHeading.replaceWith(heading)
 
+  const explanation = directory.querySelector('.workspace-head p')
+  explanation.textContent = profile
+    ? 'Request a chat with a member to share your profile display name. Try a practice chat with any example.'
+    : 'Try a practice chat with any example. Save your profile to request chats with members.'
+
   const back = button(returnLabel, 'quiet')
   back.classList.add('directory-back')
   back.onclick = () => {
@@ -322,6 +360,7 @@ function showDirectoryPage() {
     showAccount()
     account.querySelector('button').focus({ preventScroll: true })
     window.scrollTo(0, previousScroll)
+    if (previous.querySelector('.chat-requests')) void loadChatRequests(previous)
   }
   directory.prepend(back)
   showAccount(true)
@@ -478,6 +517,54 @@ async function loadMatches(workspace) {
   }
 }
 
+async function loadChatRequests(workspace) {
+  const load = ++requestLoads
+  const panel = workspace.querySelector('.chat-requests')
+  const list = panel.querySelector('ul')
+  const { data, error } = await supabase.rpc('boba_chat_requests')
+  if (load !== requestLoads || !workspace.isConnected) return
+  if (error) {
+    panel.hidden = false
+    status(panel, 'Couldn’t load chat requests. Try refreshing.')
+    return
+  }
+  status(panel, '')
+  panel.hidden = !data.length
+  list.replaceChildren(...data.map(request => {
+    const item = document.createElement('li')
+    item.className = 'chat-request'
+    const description = document.createElement('p')
+    description.textContent = request.state === 'accepted' ? `You and ${request.name} can find a time.`
+      : request.incoming ? `${request.name} requested a chat.` : `Waiting for ${request.name} to respond.`
+    const actions = document.createElement('div')
+    actions.className = 'actions'
+
+    function action(label, operation, className) {
+      const control = button(label, className)
+      control.onclick = () => run(control, panel, async () => {
+        const { error } = await supabase.rpc('boba_update_chat', { request_id: request.id, action: operation })
+        if (error) throw error
+        await loadChatRequests(workspace)
+      })
+      actions.append(control)
+    }
+
+    if (request.state === 'accepted') {
+      const schedule = button('Find a time', 'quiet')
+      schedule.onclick = () => openAvailability({ id: request.person_id, name: request.name }, live.availability)
+      actions.append(schedule)
+      action('Close request', 'close', 'quiet')
+    } else if (request.incoming) {
+      action('Accept', 'accept')
+      action('Decline', 'close', 'quiet')
+    } else {
+      action('Withdraw', 'close', 'quiet')
+    }
+    item.append(description, actions)
+    return item
+  }))
+}
+
 async function showMatches() {
   showAccount()
   app.innerHTML = `
@@ -491,6 +578,11 @@ async function showMatches() {
         </div>
       </div>
       <p role="status"></p>
+      <section class="panel chat-requests" aria-labelledby="chat-requests-title" hidden>
+        <h2 id="chat-requests-title">Chat requests</h2>
+        <p role="status"></p>
+        <ul></ul>
+      </section>
       <div class="matches"></div>
     </section>`
   const workspace = app.querySelector('section')
@@ -500,11 +592,11 @@ async function showMatches() {
   const refresh = workspace.querySelector('#refresh')
   refresh.onclick = () => run(refresh, workspace, async () => {
     status(workspace, 'Finding matches…')
-    await loadMatches(workspace)
+    await Promise.all([loadMatches(workspace), loadChatRequests(workspace)])
   })
   focusHeading()
   status(workspace, 'Finding matches…')
-  await loadMatches(workspace)
+  await Promise.all([loadMatches(workspace), loadChatRequests(workspace)])
 }
 
 async function showDashboard() {
@@ -534,7 +626,7 @@ function refreshOnReturn() {
   if (document.visibilityState !== 'visible' || Date.now() - lastMatchRequest < refreshAfter) return
   const workspace = document.querySelector('#refresh')?.closest('section')
   if (workspace && !workspace.hidden && !workspace.querySelector('.matches').contains(document.activeElement)) {
-    void loadMatches(workspace)
+    void Promise.all([loadMatches(workspace), loadChatRequests(workspace)])
   }
 }
 
