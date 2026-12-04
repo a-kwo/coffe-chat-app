@@ -27,7 +27,13 @@ export function openAvailability(match, request) {
     </div>
     <p role="status"></p>
     <section class="availability-overlap" aria-label="Shared times"></section>`
-  dialog.querySelector('h2').textContent = `Find a time with ${match.name}`
+  dialog.querySelector('h2').textContent = match.isExample
+    ? `Practice scheduling with ${match.name}`
+    : `Find a time with ${match.name}`
+  if (match.isExample) {
+    dialog.querySelector('p').textContent =
+      'Pick 30-minute times and save to see what overlaps with this example schedule. Your choices stay in this tab.'
+  }
   dialog.querySelector('.availability-zone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ')
   const wrapper = dialog.querySelector('.availability-scroll')
   const save = dialog.querySelector('[data-save]')

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
 import { openAvailability } from './availability.js'
-import { samplePeople } from './sample-people.js'
+import { clearPracticeSelections, exampleMatches, practiceAvailability, samplePeople } from './sample-people.js'
 
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env
 const supabase = url && key ? createClient(url, key) : null
@@ -40,6 +40,7 @@ const live = {
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) throw error
     session = null
+    clearPracticeSelections()
   },
 }
 
@@ -395,6 +396,12 @@ function matchCard(match) {
     <dl class="match-reasons" aria-label="Why you matched"></dl>
     <dl class="match-profile"><dt>Worked on</dt><dd></dd><dt>Curious about</dt><dd></dd></dl>`
   card.querySelector('h2').textContent = match.name
+  if (match.isExample) {
+    const tag = document.createElement('span')
+    tag.className = 'directory-example'
+    tag.textContent = 'Example'
+    card.querySelector('.match-heading').append(tag)
+  }
   const [experience, learning] = card.querySelectorAll('.match-profile dd')
   experience.textContent = match.experience
   learning.textContent = match.learning
@@ -432,9 +439,9 @@ function matchCard(match) {
     value.textContent = topics.map(displayTopic).join(', ')
     reasons.append(title, value)
   }
-  const findTime = button('Find a time', 'quiet')
+  const findTime = button(match.isExample ? 'Try scheduling' : 'Find a time', 'quiet')
   findTime.classList.add('match-time')
-  findTime.onclick = () => openAvailability(match, live.availability)
+  findTime.onclick = () => openAvailability(match, match.isExample ? practiceAvailability : live.availability)
   card.append(findTime)
   return card
 }
@@ -460,7 +467,8 @@ async function loadMatches(workspace) {
   const load = ++loads
   const list = workspace.querySelector('.matches')
   try {
-    const matches = await live.matches()
+    const realMatches = await live.matches()
+    const matches = [...realMatches, ...exampleMatches(profile)]
     if (load !== loads || !workspace.isConnected) return
     status(workspace, '')
     const cards = matches.length ? matches.map(matchCard) : [emptyCard(workspace)]
