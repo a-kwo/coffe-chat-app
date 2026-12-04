@@ -178,3 +178,7 @@ button.quiet:hover { background: #ecf0e7; }
 @media (max-width: 480px) {
   .site-head:has(#account button) { flex-wrap: wrap; }
 }
+
+.directory-group { margin-top: 1.5rem; }
+.directory .directory-group h2 { font-size: 1.5rem; }
+.directory-group > p { margin-top: .4rem; }

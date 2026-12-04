@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
 import { openAvailability } from './availability.js'
+import { samplePeople } from './sample-people.js'
 
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env
 const supabase = url && key ? createClient(url, key) : null
@@ -89,47 +90,57 @@ function showLanding() {
     <p>Connect Supabase to enable sign-in and member browsing.</p>`
 }
 
+function directoryCard(member) {
+  const item = document.createElement('li')
+  item.className = 'panel'
+  const name = document.createElement('h3')
+  name.textContent = member.display_name
+  const details = document.createElement('dl')
+  for (const [label, text] of [['Worked on', member.topics], ['Curious about', member.interests]]) {
+    if (!text) continue
+    const title = document.createElement('dt')
+    const detail = document.createElement('dd')
+    title.textContent = label
+    detail.textContent = text
+    details.append(title, detail)
+  }
+  item.append(name, details)
+  return item
+}
+
 async function showDirectory(section) {
   const search = section.querySelector('input')
-  const list = section.querySelector('ul')
-  status(section, 'Loading members…')
-  try {
-    const { data, error } = supabase ? await supabase.rpc('coffee_directory_with_interests') : { data: [] }
-    if (error) throw error
-    if (!section.isConnected) return
-    if (!supabase || !data.length) {
-      search.disabled = true
-      status(section, supabase ? 'No public listings yet.' : 'Member browsing is unavailable.')
-      return
-    }
-    function render() {
-      const query = search.value.trim().toLowerCase()
-      const visible = data.filter(({ display_name, topics, interests }) =>
-        `${display_name} ${topics} ${interests ?? ''}`.toLowerCase().includes(query))
-      list.replaceChildren(...visible.map(member => {
-        const item = document.createElement('li')
-        item.className = 'panel'
-        const name = document.createElement('h3')
-        name.textContent = member.display_name
-        const details = document.createElement('dl')
-        for (const [label, text] of [['Worked on', member.topics], ['Curious about', member.interests]]) {
-          if (!text) continue
-          const title = document.createElement('dt')
-          const detail = document.createElement('dd')
-          title.textContent = label
-          detail.textContent = text
-          details.append(title, detail)
-        }
-        item.append(name, details)
-        return item
-      }))
-      status(section, visible.length ? '' : 'No one matches that search.')
-    }
-    search.addEventListener('input', render)
-    render()
-  } catch {
-    status(section, 'The member directory is temporarily unavailable.')
+  const realList = section.querySelector('#member-listings')
+  const sampleList = section.querySelector('#sample-listings')
+  let members = []
+  let notice = supabase ? 'Loading member listings…' : 'Member listings are unavailable.'
+
+  function render() {
+    const query = search.value.trim().toLowerCase()
+    const matches = ({ display_name, topics, interests }) =>
+      `${display_name} ${topics} ${interests ?? ''}`.toLowerCase().includes(query)
+    const real = members.filter(matches)
+    const samples = samplePeople.filter(matches)
+    realList.parentElement.hidden = !real.length
+    sampleList.parentElement.hidden = !samples.length
+    realList.replaceChildren(...real.map(directoryCard))
+    sampleList.replaceChildren(...samples.map(directoryCard))
+    const noResults = !real.length && !samples.length
+    status(section, [notice, noResults ? 'No profiles match that search.' : ''].filter(Boolean).join(' '))
   }
+
+  search.addEventListener('input', render)
+  render()
+  if (!supabase) return
+  try {
+    const { data, error } = await supabase.rpc('coffee_directory_with_interests')
+    if (error) throw error
+    members = data
+    notice = data.length ? '' : 'No member listings yet.'
+  } catch {
+    notice = 'Member listings are temporarily unavailable.'
+  }
+  if (section.isConnected) render()
 }
 
 async function showListingEditor() {

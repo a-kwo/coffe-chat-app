@@ -1,0 +1,18 @@
+export const samplePeople = [
+  ['Anya', 'I built a BCI cursor with EEG.', 'Chip design and analog circuits.'],
+  ['Maya', 'I did chip design for a RISC-V core.', 'BCI signal processing.'],
+  ['Jules', 'I traced Linux services with eBPF.', 'Postgres and query plans.'],
+  ['Ren', 'I did math research on random graphs.', 'Robotics and control theory.'],
+  ['Ari', 'I built a robot that follows a line.', 'Reinforcement learning.'],
+  ['Inez', 'I wrote a WebGPU particle simulator.', 'Procedural animation.'],
+  ['Kai', 'I built a sampler for field recordings.', 'DSP and audio synthesis.'],
+  ['Nico', 'I measured water quality with cheap sensors.', 'Geospatial data and mapping.'],
+  ['Em', 'I worked on compilers for a toy language.', 'Computer architecture.'],
+  ['Leah', 'I made a tactile map with a laser cutter.', 'Accessibility and haptics.'],
+  ['Jo', 'I sped up a Rust parser.', 'Distributed systems and Raft.'],
+  ['Sol', 'I analyzed telescope light curves.', 'Bayesian statistics.'],
+  ['Sam', 'I prototyped an offline chat app.', 'Networking and WebRTC.'],
+  ['Tess', 'I trained a model to identify bird calls.', 'Edge ML and embedded systems.'],
+  ['Paz', 'I built a tool for editing subtitles.', 'Natural language processing.'],
+  ['Noor', 'I designed a low-power sensor board.', 'PCB design and RF.'],
+].map(([display_name, topics, interests]) => ({ display_name, topics, interests }))

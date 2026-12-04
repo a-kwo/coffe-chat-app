@@ -13,7 +13,7 @@ npm run dev
 
 Open the URL printed by Vite and create an account with a username and password.
 
-Visitors can use **Browse people** before signing in. Signed-in members can open it from the header to browse beyond their matches. Members can publish or remove a separate listing with a nickname, work topics, and interests from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows only listings published by members.
+Visitors can use **Browse people** before signing in. Signed-in members can open it from the header to browse beyond their matches. Members can publish or remove a separate listing with a nickname, work topics, and interests from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows opted-in member listings and clearly labeled fictional examples. Example profiles do not appear in matching or scheduling.
 
 Select **Find a time** on a match to share 30-minute options for the next seven days. The grid uses your local time zone. When both people save their selections, the grid highlights the overlap.
 

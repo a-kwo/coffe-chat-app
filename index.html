@@ -31,7 +31,15 @@
         <div><label for="directory-search">Filter by name or topic</label><input id="directory-search" type="search" placeholder="Try BCI or chip design"></div>
       </div>
       <p role="status"></p>
-      <ul class="directory-list"></ul>
+      <section class="directory-group" aria-labelledby="member-listings-title" hidden>
+        <h2 id="member-listings-title">Member listings</h2>
+        <ul class="directory-list" id="member-listings"></ul>
+      </section>
+      <section class="directory-group" aria-labelledby="sample-listings-title">
+        <h2 id="sample-listings-title">Fictional profiles</h2>
+        <p>Sample people to explore. They aren’t Boba Chats members.</p>
+        <ul class="directory-list" id="sample-listings"></ul>
+      </section>
     </section>
   </template>
   <script type="module" src="/src.js"></script>
