@@ -70,7 +70,8 @@ function showLanding() {
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
   void showDirectory(app.querySelector('#people'))
   if (supabase) {
-    showEmail()
+    if (new URLSearchParams(location.search).has('email-login')) showLegacyEmailLogin()
+    else showCredentials(true)
     return
   }
 
@@ -205,31 +206,91 @@ async function showListingEditor() {
   }
 }
 
-function showEmail() {
+function showCredentials(signUp = false, username = '', message = '') {
   const signup = document.querySelector('#signup')
   signup.innerHTML = `
-    <h2 id="signup-title">Make your profile</h2>
-    <p>Enter your email to get a sign-in link.</p>
+    <h2 id="signup-title">${signUp ? 'Create an account' : 'Sign in'}</h2>
     <form>
-      <label for="email">Email address</label>
-      <input id="email" name="email" type="email" autocomplete="email" required>
-      <p class="note">Your email stays private.</p>
-      <button type="submit">Email me a link</button>
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" maxlength="24"
+        pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers, or underscores" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password"
+        autocomplete="${signUp ? 'new-password' : 'current-password'}" ${signUp ? 'minlength="12"' : ''} maxlength="72" required>
+      ${signUp ? '<p class="note">Use at least 12 characters. Save your password somewhere safe. There’s no email reset.</p>' : ''}
+      <button type="submit">${signUp ? 'Create account' : 'Sign in'}</button>
       <p role="status"></p>
     </form>`
   const form = signup.querySelector('form')
   const submit = form.querySelector('button')
-  const email = form.elements.email
+  const toggle = button(signUp ? 'Back to sign in' : 'Create an account', 'quiet')
+  signup.append(toggle)
+  form.elements.username.value = username
+  status(form, message)
+  toggle.onclick = () => {
+    showCredentials(!signUp, form.elements.username.value)
+    document.querySelector('#username').focus()
+  }
   form.onsubmit = event => {
     event.preventDefault()
-    run(submit, form, async () => {
+    const entered = form.elements.username.value.trim().toLowerCase()
+    const password = form.elements.password.value
+    toggle.disabled = true
+    void run(submit, form, async () => {
+      if (signUp) {
+        const result = await supabase.functions.invoke('register-username', {
+          body: { username: entered, password },
+        })
+        if (result.error) {
+          const body = await result.error.context?.json?.().catch(() => null)
+          throw new Error(body?.message || 'Couldn’t create an account. Try again shortly.')
+        }
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: `${entered}@accounts.bobachats.invalid`,
+        password,
+      })
+      if (error) {
+        if (signUp) {
+          showCredentials(false, entered, 'Account created. Sign in with the username and password you just chose.')
+          return
+        }
+        if (error.code === 'invalid_credentials') throw new Error('That username or password didn’t match.')
+        throw error
+      }
+      session = data.session
+      form.reset()
+      try {
+        await showDashboard()
+      } catch {
+        status(form, 'You’re signed in. Reload the page to open your profile.')
+      }
+    }).finally(() => { toggle.disabled = false })
+  }
+}
+
+function showLegacyEmailLogin() {
+  const signup = document.querySelector('#signup')
+  signup.innerHTML = `
+    <h2 id="signup-title">Sign in to an existing email account</h2>
+    <form>
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+      <button type="submit">Email me a link</button>
+      <p role="status"></p>
+    </form>
+    <p><a href="./">Use a username instead</a></p>`
+  const form = signup.querySelector('form')
+  form.onsubmit = event => {
+    event.preventDefault()
+    run(form.querySelector('button'), form, async () => {
       const { error } = await supabase.auth.signInWithOtp({
-        email: email.value.trim(),
-        options: { emailRedirectTo: new URL('./', location.href).href },
+        email: form.elements.email.value.trim(),
+        options: { shouldCreateUser: false, emailRedirectTo: new URL('./', location.href).href },
       })
       if (error) throw error
       status(form, 'Check your inbox for a sign-in link.')
-      submit.textContent = 'Send another link'
     })
   }
 }

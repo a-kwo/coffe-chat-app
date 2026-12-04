@@ -129,3 +129,5 @@ button.quiet:hover { background: #ecf0e7; }
   .match-reasons { grid-template-columns: 1fr; }
   .match .match-reasons dt:not(:first-child) { margin-top: .4rem; }
 }
+
+#signup label:not(:first-child) { margin-top: .85rem; }

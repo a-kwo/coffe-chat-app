@@ -1,0 +1,4 @@
+project_id = "boba-chats"
+
+[functions.register-username]
+verify_jwt = true
