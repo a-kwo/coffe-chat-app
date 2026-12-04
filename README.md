@@ -1,6 +1,6 @@
-# Coffee Chat
+# Boba Chats
 
-Find someone to talk shop with. Members describe what they’ve worked on and what they want to learn. Coffee Chat ranks reciprocal matches first, then people who can teach in one direction, with shared curiosity as a smaller signal. Matches update when you save your profile or return to the matches tab and the last refresh was at least a minute ago. You can also refresh on demand.
+Find someone to talk shop with. Members describe what they’ve worked on and what they want to learn. Boba Chats ranks reciprocal matches first, then people who can teach in one direction, with shared curiosity as a smaller signal. Matches update when you save your profile or return to the matches tab and the last refresh was at least a minute ago. You can also refresh on demand.
 
 ## Run locally
 
@@ -11,11 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite and choose **Try the demo**. The demo matches your profile against 18 fictional members using the same rules as the database. Write your own profile or use **Fill in an example**.
+Open the URL printed by Vite and sign in with your email.
 
-Demo profiles stay in the browser tab and clear when you exit the demo or close the tab. Signed-in members see real matches first, followed by clearly labeled example members.
-
-Visitors can use **Browse people** before signing in. Members can publish or remove a separate listing with a nickname, work topics, and interests from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows clearly labeled examples until members opt in.
+Visitors can use **Browse people** before signing in. Members can publish or remove a separate listing with a nickname, work topics, and interests from **Public listing** on the matches screen. Individual profiles are separate from public listings. The directory shows only listings published by members.
 
 ## Connect Supabase
 
@@ -33,4 +31,4 @@ Run `npm run build` to produce a static build in `dist/`. Set the same public en
 
 The Pages workflow builds the app when changes reach `main`. A repository maintainer must enable GitHub Actions as the publishing source under **Settings → Pages**. Private repositories need a GitHub plan that supports Pages.
 
-To enable live accounts and matches, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository variables. The publishable key is included in the browser build. With both variables empty, Pages serves the demo. Once Pages publishes the app, add its exact URL to Supabase Auth's redirect allowlist.
+To enable live accounts and matches, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository variables. The publishable key is included in the browser build. Both variables are required for sign-in and browsing. Once Pages publishes the app, add its exact URL to Supabase Auth's redirect allowlist.

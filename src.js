@@ -5,10 +5,8 @@ const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.me
 const supabase = url && key ? createClient(url, key) : null
 const app = document.querySelector('#app')
 const account = document.querySelector('#account')
-const demoKey = 'coffee-chat-demo'
 let session
 let profile
-let backend
 let loads = 0
 let lastMatchRequest = 0
 const refreshAfter = 60_000
@@ -66,64 +64,7 @@ async function run(control, container, task) {
   }
 }
 
-function stored(storage, key) {
-  try {
-    return JSON.parse(window[storage].getItem(key))
-  } catch {
-    return null
-  }
-}
-
-function store(storage, key, state) {
-  try {
-    if (state) window[storage].setItem(key, JSON.stringify(state))
-    else window[storage].removeItem(key)
-  } catch {
-    // Without storage the fictional members still work until the page reloads.
-  }
-}
-
-const saveDemo = state => store('sessionStorage', demoKey, state)
-
-async function startDemo(saved) {
-  const { createDemo } = await import('./demo.js')
-  backend = createDemo(saved, saveDemo)
-}
-
-function useAccount() {
-  saveDemo(null)
-  backend = {
-    ...live,
-    async matches() {
-      const real = await live.matches()
-      try {
-        const { createDemo } = await import('./demo.js')
-        const examples = await createDemo({ profile }, () => {}).matches()
-        return [...real, ...examples.map(match => ({ ...match, example: true }))]
-      } catch {
-        return real
-      }
-    },
-  }
-}
-
-function demoButton(className) {
-  const enter = button('Try the demo', className)
-  enter.onclick = () => run(enter, document.querySelector('#signup'), async () => {
-    await startDemo()
-    showProfile()
-  })
-  return enter
-}
-
-function demoNote(next) {
-  return backend.demo
-    ? `<p class="demo-note"><strong>Demo.</strong> Everyone you meet here is fictional, and what you write stays in this browser. ${next}</p>`
-    : ''
-}
-
 function showLanding() {
-  backend = null
   profile = null
   account.replaceChildren()
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
@@ -135,11 +76,8 @@ function showLanding() {
 
   const signup = document.querySelector('#signup')
   signup.innerHTML = `
-    <h2 id="signup-title">Try a coffee chat</h2>
-    <p>Write a profile, see who you match with among fictional members,.</p>
-    <p class="note">Connect Supabase to enable email sign-in and real matches.</p>
-    <p role="status"></p>`
-  signup.querySelector('.note').before(demoButton())
+    <h2 id="signup-title">Sign-in unavailable</h2>
+    <p>Connect Supabase to enable sign-in and member browsing.</p>`
 }
 
 async function showDirectory(section) {
@@ -149,15 +87,15 @@ async function showDirectory(section) {
   try {
     const { data, error } = supabase ? await supabase.rpc('coffee_directory_with_interests') : { data: [] }
     if (error) throw error
-    const isExample = !data.length
-    const members = isExample ? (await import('./demo.js')).directoryExamples : data
     if (!section.isConnected) return
-    section.querySelector('.workspace-head p').textContent = isExample
-      ? 'Example profiles. Members can choose to add a public listing.'
-      : 'Members who choose to be listed.'
+    if (!supabase || !data.length) {
+      search.disabled = true
+      status(section, supabase ? 'No public listings yet.' : 'Member browsing is unavailable.')
+      return
+    }
     function render() {
       const query = search.value.trim().toLowerCase()
-      const visible = members.filter(({ display_name, topics, interests }) =>
+      const visible = data.filter(({ display_name, topics, interests }) =>
         `${display_name} ${topics} ${interests ?? ''}`.toLowerCase().includes(query))
       list.replaceChildren(...visible.map(member => {
         const item = document.createElement('li')
@@ -278,11 +216,7 @@ function showEmail() {
       <p class="note">Your email stays private.</p>
       <button type="submit">Email me a link</button>
       <p role="status"></p>
-    </form>
-    <div class="demo-offer">
-      <p class="note">Try matching with fictional members first.</p>
-    </div>`
-  signup.querySelector('.demo-offer').append(demoButton('quiet'))
+    </form>`
   const form = signup.querySelector('form')
   const submit = form.querySelector('button')
   const email = form.elements.email
@@ -301,9 +235,9 @@ function showEmail() {
 }
 
 function showAccount() {
-  const exit = button(backend.demo ? 'Exit demo' : 'Sign out', 'quiet')
+  const exit = button('Sign out', 'quiet')
   exit.onclick = () => run(exit, app, async () => {
-    await backend.signOut()
+    await live.signOut()
     showLanding()
     focusHeading()
   })
@@ -315,16 +249,15 @@ function showProfile(editing = false) {
   showAccount()
   app.innerHTML = `
     <section class="workspace narrow">
-      ${demoNote('Matches come from the tools and topics you mention.')}
       <h1>${editing ? 'Edit your profile' : 'Make your profile'}</h1>
-      <p>Give someone a specific topic they can ask you about.${backend.demo ? '' : ' Other members may see these answers. Keep contact details out of your profile.'}</p>
+      <p>Give someone a specific topic they can ask you about. Other members may see these answers. Keep contact details out of your profile.</p>
       <form class="panel profile-form">
         <label for="name">First name or display name</label>
         <input name="name" id="name" maxlength="60" autocomplete="given-name" required>
         <label for="experience">What have you worked on?</label>
-        <textarea name="experience" id="experience" rows="4" minlength="10" maxlength="1200" placeholder="I worked at Etched on chip simulation." required></textarea>
+        <textarea name="experience" id="experience" rows="4" minlength="10" maxlength="1200" placeholder="i worked on bci" required></textarea>
         <label for="learning">What do you want to learn?</label>
-        <textarea name="learning" id="learning" rows="4" minlength="10" maxlength="1200" placeholder="I want to learn about random graphs." required></textarea>
+        <textarea name="learning" id="learning" rows="4" minlength="10" maxlength="1200" placeholder="i want to learn about chip design" required></textarea>
         <div class="actions"><button type="submit">Find my matches</button></div>
         <p role="status"></p>
       </form>
@@ -336,13 +269,6 @@ function showProfile(editing = false) {
     const cancel = button('Cancel', 'quiet')
     cancel.onclick = showMatches
     submit.after(cancel)
-  } else if (backend.demo) {
-    const fill = button('Fill in an example', 'quiet')
-    fill.onclick = () => {
-      for (const field of fields) form.elements[field].value = backend.example[field]
-      submit.focus()
-    }
-    submit.after(fill)
   }
   form.onsubmit = event => {
     event.preventDefault()
@@ -351,7 +277,7 @@ function showProfile(editing = false) {
       if (!draft.name || draft.experience.length < 10 || draft.learning.length < 10) {
         throw new Error('Enter your name and at least 10 characters for each answer.')
       }
-      await backend.saveProfile(draft)
+      await live.saveProfile(draft)
       if (!form.isConnected) return
       profile = draft
       await showMatches()
@@ -368,12 +294,6 @@ function matchCard(match) {
     <dl class="match-reasons" aria-label="Why you matched"></dl>
     <dl class="match-profile"><dt>Worked on</dt><dd></dd><dt>Curious about</dt><dd></dd></dl>`
   card.querySelector('h2').textContent = match.name
-  if (match.example) {
-    const tag = document.createElement('p')
-    tag.className = 'example-tag'
-    tag.textContent = 'Example member'
-    card.querySelector('.match-heading').after(tag)
-  }
   const [experience, learning] = card.querySelectorAll('.match-profile dd')
   experience.textContent = match.experience
   learning.textContent = match.learning
@@ -418,9 +338,8 @@ function emptyCard(workspace) {
   const card = document.createElement('article')
   card.className = 'panel empty'
   card.innerHTML = '<h2>No matches yet</h2><p></p>'
-  card.querySelector('p').textContent = backend.hint
-    ?? 'Add specific tools or topics to your profile, or share Coffee Chat with someone who might be interested.'
-  if (!backend.demo && navigator.clipboard) {
+  card.querySelector('p').textContent = 'Add specific tools or topics to your profile, or share Boba Chats with someone who might be interested.'
+  if (navigator.clipboard) {
     const copy = button('Copy invite link', 'quiet')
     copy.onclick = () => run(copy, workspace, async () => {
       await navigator.clipboard.writeText(new URL('./', location.href).href)
@@ -436,20 +355,10 @@ async function loadMatches(workspace) {
   const load = ++loads
   const list = workspace.querySelector('.matches')
   try {
-    const matches = await backend.matches()
+    const matches = await live.matches()
     if (load !== loads || !workspace.isConnected) return
     status(workspace, '')
-    const real = matches.filter(match => !match.example)
-    const examples = matches.filter(match => match.example)
-    const cards = real.length ? real.map(match => matchCard(match)) : [emptyCard(workspace)]
-    if (examples.length) {
-      const head = document.createElement('div')
-      head.className = 'examples-head'
-      head.innerHTML = `
-        <h2>Example members</h2>
-        <p>These people are fictional. They give you examples of the profiles you might match with.</p>`
-      cards.push(head, ...examples.map(match => matchCard(match)))
-    }
+    const cards = matches.length ? matches.map(matchCard) : [emptyCard(workspace)]
     list.replaceChildren(...cards)
   } catch (error) {
     if (load === loads && workspace.isConnected) status(workspace, error.message)
@@ -460,13 +369,12 @@ async function showMatches() {
   showAccount()
   app.innerHTML = `
     <section class="workspace">
-      ${demoNote('Matches come from the tools and topics you mention.')}
       <div class="workspace-head">
         <div><h1>Your matches</h1><p>People you can learn from and people who want to learn what you know.</p></div>
         <div class="actions">
           <button type="button" id="edit" class="quiet">Edit profile</button>
-          ${backend.demo ? '' : '<button type="button" id="listing" class="quiet">Public listing</button>'}
-          ${backend.demo ? '' : '<button type="button" id="refresh" class="quiet">Refresh matches</button>'}
+          <button type="button" id="listing" class="quiet">Public listing</button>
+          <button type="button" id="refresh" class="quiet">Refresh matches</button>
         </div>
       </div>
       <p role="status"></p>
@@ -475,9 +383,9 @@ async function showMatches() {
   const workspace = app.querySelector('section')
   workspace.querySelector('#edit').onclick = () => showProfile(true)
   const listing = workspace.querySelector('#listing')
-  if (listing) listing.onclick = showListingEditor
+  listing.onclick = showListingEditor
   const refresh = workspace.querySelector('#refresh')
-  if (refresh) refresh.onclick = () => run(refresh, workspace, async () => {
+  refresh.onclick = () => run(refresh, workspace, async () => {
     status(workspace, 'Finding matches…')
     await loadMatches(workspace)
   })
@@ -487,7 +395,7 @@ async function showMatches() {
 }
 
 async function showDashboard() {
-  profile = await backend.profile()
+  profile = await live.profile()
   if (profile) await showMatches()
   else showProfile()
 }
@@ -499,16 +407,10 @@ async function start() {
       if (error) throw error
       session = data.session
     }
-    const demo = !session && stored('sessionStorage', demoKey)
-    if (session) {
-      useAccount()
-    } else if (demo?.profile) {
-      await startDemo(demo)
-    }
-    if (backend) await showDashboard()
+    if (session) await showDashboard()
     else showLanding()
   } catch (error) {
-    app.innerHTML = '<section class="workspace narrow"><h1>Couldn’t load Coffee Chat</h1><p role="status"></p><a href="./">Try again</a></section>'
+    app.innerHTML = '<section class="workspace narrow"><h1>Couldn’t load Boba Chats</h1><p role="status"></p><a href="./">Try again</a></section>'
     status(app, error.message)
   } finally {
     app.removeAttribute('aria-busy')

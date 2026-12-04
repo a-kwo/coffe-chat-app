@@ -69,9 +69,6 @@ input, textarea {
 textarea { resize: vertical; }
 input::placeholder, textarea::placeholder { color: #666e65; }
 .note { font-size: .9rem; margin-top: .6rem; }
-.demo-offer { border-top: 1px solid var(--line); margin-top: 1.5rem; padding-top: .75rem; }
-.demo-note { max-width: 42rem; margin-bottom: 1.5rem; padding: .6rem .8rem; border: 1px dashed #a8b0a2; border-radius: .35rem; font-size: .9rem; }
-.demo-note strong { color: var(--ink); }
 button {
   border: 1px solid transparent;
   border-radius: .35rem;
@@ -102,9 +99,6 @@ button.quiet:hover { background: #ecf0e7; }
 .match dt { margin-top: 1rem; font-weight: 650; font-size: .9rem; }
 .match dd { color: var(--muted); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .match h2 { overflow-wrap: anywhere; }
-.example-tag { margin-top: .3rem; font-size: .8rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
-.examples-head { grid-column: 1 / -1; margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
-.examples-head p { max-width: 42rem; margin-top: .5rem; }
 .empty button { margin-top: 1rem; }
 
 @media (max-width: 720px) {
