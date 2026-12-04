@@ -116,9 +116,10 @@ async function showDirectory(section) {
   let notice = supabase ? 'Loading member listings…' : 'Member listings are unavailable.'
 
   function render() {
-    const query = search.value.trim().toLowerCase()
+    const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    const query = normalize(search.value.trim())
     const matches = ({ display_name, topics, interests }) =>
-      `${display_name} ${topics} ${interests ?? ''}`.toLowerCase().includes(query)
+      normalize(`${display_name} ${topics} ${interests ?? ''}`).includes(query)
     const real = members.filter(matches)
     const samples = samplePeople.filter(matches)
     realList.parentElement.hidden = !real.length
