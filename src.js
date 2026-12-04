@@ -70,8 +70,7 @@ function showLanding() {
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
   void showDirectory(app.querySelector('#people'))
   if (supabase) {
-    if (new URLSearchParams(location.search).has('email-login')) showLegacyEmailLogin()
-    else showCredentials(true)
+    showCredentials(true)
     return
   }
 
@@ -267,31 +266,6 @@ function showCredentials(signUp = false, username = '', message = '') {
         status(form, 'You’re signed in. Reload the page to open your profile.')
       }
     }).finally(() => { toggle.disabled = false })
-  }
-}
-
-function showLegacyEmailLogin() {
-  const signup = document.querySelector('#signup')
-  signup.innerHTML = `
-    <h2 id="signup-title">Sign in to an existing email account</h2>
-    <form>
-      <label for="email">Email address</label>
-      <input id="email" name="email" type="email" autocomplete="email" required>
-      <button type="submit">Email me a link</button>
-      <p role="status"></p>
-    </form>
-    <p><a href="./">Use a username instead</a></p>`
-  const form = signup.querySelector('form')
-  form.onsubmit = event => {
-    event.preventDefault()
-    run(form.querySelector('button'), form, async () => {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: form.elements.email.value.trim(),
-        options: { shouldCreateUser: false, emailRedirectTo: new URL('./', location.href).href },
-      })
-      if (error) throw error
-      status(form, 'Check your inbox for a sign-in link.')
-    })
   }
 }
 

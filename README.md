@@ -22,7 +22,7 @@ Visitors can use **Browse people** before signing in. Members can publish or rem
 3. Deploy the username registration function with `supabase functions deploy register-username` from a linked project. The signup handler is public, validates input, and applies a database-backed quota. Its Supabase service key stays in the function's environment.
 4. Test in two browser sessions with separate usernames. Create profiles with overlapping topics, then refresh the matches.
 
-Supabase manages password hashing and sessions. Usernames use a non-deliverable internal identifier. The app never collects an email address during signup. Username password resets are unavailable. Existing email accounts can still sign in at `?email-login=1`. Use a first name or nickname in your profile and leave contact details out.
+Supabase manages password hashing and sessions. Usernames use a non-deliverable internal identifier. The app never collects an email address during signup. Username password resets are unavailable. Use a first name or nickname in your profile and leave contact details out.
 
 Run `npm run build` to produce a static build in `dist/`. Set the same public environment variables in your host's build settings. Share the hosted app with a group that already has technical interests in common so new members have someone to match with.
 
