@@ -129,3 +129,8 @@ button.quiet:hover { background: #ecf0e7; }
   .match-reasons { grid-template-columns: 1fr; }
   .match .match-reasons dt:not(:first-child) { margin-top: .4rem; }
 }
+
+.campus { border-top: 1px solid var(--line); padding-top: 1.55rem; }
+.campus > p { margin-top: .55rem; }
+.campus ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; list-style: none; padding: 0; margin: .85rem 0 0; }
+.campus a { display: inline-block; padding-block: .25rem; font-weight: 600; text-underline-offset: .2em; }

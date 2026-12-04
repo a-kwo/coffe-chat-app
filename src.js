@@ -64,10 +64,15 @@ async function run(control, container, task) {
   }
 }
 
+function addCampusResources() {
+  app.append(document.querySelector('#stanford-resources').content.cloneNode(true))
+}
+
 function showLanding() {
   profile = null
   account.replaceChildren()
   app.replaceChildren(document.querySelector('#signed-out').content.cloneNode(true))
+  addCampusResources()
   void showDirectory(app.querySelector('#people'))
   if (supabase) {
     showEmail()
@@ -380,6 +385,7 @@ async function showMatches() {
       <p role="status"></p>
       <div class="matches"></div>
     </section>`
+  addCampusResources()
   const workspace = app.querySelector('section')
   workspace.querySelector('#edit').onclick = () => showProfile(true)
   const listing = workspace.querySelector('#listing')
